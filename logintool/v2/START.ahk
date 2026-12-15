@@ -28,7 +28,7 @@ SetWorkingDir A_ScriptDir "\.."  ; tool root: data\ and log.txt live here
 ; CHANGELOG heading. The release build writes it into
 ; WoW-Login-Tool.version.txt, which the installers read; they write it into
 ; installed-release.txt on deploy.
-global gToolVersion := "4.4"
+global gToolVersion := "4.5"
 
 global gSettingsVersion := "3.0"
 

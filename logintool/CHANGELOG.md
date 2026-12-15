@@ -1,6 +1,6 @@
 # WoW Logintool
 
-## noch nicht veröffentlicht
+## 4.5 (noch nicht veröffentlicht)
 
 Drei Korrekturen für alle Clients aus der Arbeit an der koreanischen Fassung
 (dnz3d4c, Sku-Issue #37):
