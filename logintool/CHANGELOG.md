@@ -1,5 +1,19 @@
 # WoW Logintool
 
+## noch nicht veröffentlicht
+
+**Der Spieltyp aus der Ersteinrichtung legt das Tool nicht mehr fest.** Wer bei
+der Ersteinrichtung Burning Crusade wählte und später WoW: Forever startete,
+hörte auf jedem Bildschirm nur "Unbekannter Bildschirm": die Wahl in der
+Einrichtung setzte dieselbe Festlegung (`gGametypePin`) wie die Wahl von Hand
+im Menü, und dann erkennt das Tool den laufenden Client nie. Jetzt ist der
+Spieltyp aus der Einrichtung nur der Startwert, bis ein Client läuft; die
+Erkennung ersetzt ihn. Läuft das Spiel schon während der Einrichtung, schaut
+die Erkennung nach der Wahl noch einmal hin. "Spieltyp auswählen" im Menü legt
+weiterhin fest. Wer schon so festgelegt ist (gGametypePin=1 in settings.ini),
+wählt im Menü "Spieltyp automatisch erkennen". Offline geprüft (Syntax), am
+Client UNGETESTET.
+
 ## 4.3 (2026-11-26)
 
 **Forever, Charakter erstellen: auf einem kleinen Bildschirm fehlten drei

@@ -769,10 +769,19 @@ GametypeSelectClosure(name) {
 GametypeSelectAction(name) {
     global gHasSetupGametype := name
     global gHasSetup := true
-    ; Picking one by hand PINS it. An override you have to re-assert every time
-    ; the client changes is not an override - and the whole reason to reach for
-    ; this entry is that detection got it wrong.
-    global gGametypePin := true
+    ; Picking one by hand from the menu PINS it. An override you have to
+    ; re-assert every time the client changes is not an override - and the whole
+    ; reason to reach for this entry is that detection got it wrong.
+    ; The first-start setup does NOT pin: there the choice is only the starting
+    ; value until a client runs. A setup pick that pinned left a player who chose
+    ; Burning Crusade on "Unknown screen" in WoW: Forever for good (report
+    ; 2026-12-15, tool 4.1 and 4.3).
+    global gGametypePin := (gMode != -2)
+    if (gMode = -2) {
+        ; CheckMode adopts a client that is already running during setup. Forget
+        ; it, so the next check looks again and replaces this pick if it differs.
+        global gDetectedPid := 0
+    }
     WriteSettings()
     if (gMode = -2) {
         LoadGameData()
