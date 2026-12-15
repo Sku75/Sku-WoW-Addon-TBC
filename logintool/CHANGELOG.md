@@ -1,5 +1,29 @@
 # WoW Logintool
 
+## noch nicht veröffentlicht
+
+Drei Korrekturen für alle Clients aus der Arbeit an der koreanischen Fassung
+(dnz3d4c, Sku-Issue #37):
+
+**Ein von Hand festgelegter Spieltyp erkennt den laufenden Client trotzdem.**
+Bisher kehrte die Erkennung bei einer Festlegung sofort zurück, ohne sich den
+Client zu merken. Auf Forever wird der Sprachverlauf über die Prozessnummer des
+Clients angefordert; er wurde also nie angefordert, und jedes erneute
+Überfahren galt als stille Wiederholung. Jetzt merkt sich die Erkennung auch
+bei einer Festlegung den Client (Prozessnummer, Ordner, Startzeitpunkt für
+"das Spiel startet") und startet den Helfer früh; nur der Spieltyp wird nicht
+umgeschaltet, und das Log sagt das.
+
+**Forever: nach einem Fehler des Helfers neu lesen.** Meldete der Helfer einen
+Fehler, blieb das Tool auf der alten Seite stehen. Jetzt verwirft es die Seite
+und startet den Helfer neu.
+
+**Realmnamen mit nicht-lateinischen Buchstaben.** Beim Abgleich des Realms
+nach einem Wechsel (Era/BC) blieben nur A bis Z und Ziffern übrig; ein
+kyrillischer oder koreanischer Name wurde leer, und die Prüfung endete immer
+mit "unbekannt". Jetzt zählen alle Buchstaben, auch Umlaute. Lateinische Namen
+ergeben denselben Schlüssel wie vorher (offline geprüft).
+
 ## 4.4 (2026-12-15)
 
 **Der Spieltyp aus der Ersteinrichtung legt das Tool nicht mehr fest.** Wer bei
