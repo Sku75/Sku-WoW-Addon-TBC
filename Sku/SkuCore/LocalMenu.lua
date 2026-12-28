@@ -5124,8 +5124,20 @@ function SkuCore:QuestFrame(aParentChilds)
 					if _G[tFrameName]:IsVisible() == true then
 						if _G[tFrameName]:GetText() then
 							local tFriendlyName = SkuUtil:Unescape(_G[tFrameName]:GetText())
-							if _G["QuestTitleButton"..x.."QuestIcon"]:IsVisible() == true  then
-								tFriendlyName = (tIconStrings[_G["QuestTitleButton"..x.."QuestIcon"]:GetTextureFileID()] or "").." "..SkuUtil:Unescape(_G[tFrameName]:GetText())
+							-- [43.12] The state comes from the button (isActive, set by Blizzard's
+							-- greeting code), not from its icon: Questie swaps the icons, and an
+							-- unknown icon left the bare quest name. The icon is only the fallback.
+							local tIcon = _G["QuestTitleButton"..x.."QuestIcon"]
+							local tState
+							if _G[tFrameName].isActive == 1 then
+								tState = L["Accepted Quest"]
+							elseif _G[tFrameName].isActive == 0 then
+								tState = L["Available Quest"]
+							elseif tIcon and tIcon:IsVisible() == true then
+								tState = tIconStrings[tIcon:GetTextureFileID()]
+							end
+							if tState then
+								tFriendlyName = tState.." "..tFriendlyName
 							end
 							local tText, tFullText = "", ""
 							if _G[tFrameName]:IsEnabled() == true then --IsMouseClickEnabled()

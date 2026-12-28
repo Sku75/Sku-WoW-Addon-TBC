@@ -977,13 +977,21 @@ local function GetInstanceEntranceWps(aAreaId)
 					local tWorldX, tWorldY = tWorldPos:GetXY()
 					local tWp = SkuNav:GetNearestWpToCoords2(tWorldX, tWorldY, tContinentID, 1)
 					if tWp then
-						tOut[#tOut + 1] = {wp = tWp, dungeonName = tDungeonName, parentName = tParentName, continentId = tContinentID, uiMapId = tUiMapId}
+						tOut[#tOut + 1] = {wp = tWp, dungeonName = tDungeonName, parentName = tParentName, continentId = tContinentID, uiMapId = tUiMapId, areaId = tE[1], spots = {{tE[2], tE[3]}}}
 					end
 				end
 			end
 		end
 	end
 	return tOut
+end
+
+-- [43.12] Notes where the spots of an entry come from, for the distance behind its name. aSpawnTables is optional in all resolvers below:
+-- [name of the entry] = list of spawn tables ({[areaId] = {{x, y}, ...}}), as SkuQuest.Proximity:GetNearestSpot takes it.
+local function tNoteSpawns(aSpawnTables, aName, aAreaId, aSpots)
+	if not aSpawnTables then return end
+	aSpawnTables[aName] = aSpawnTables[aName] or {}
+	table.insert(aSpawnTables[aName], {[aAreaId] = aSpots})
 end
 
 -- Shared appender for the resolvers below: lists the target as
@@ -997,7 +1005,7 @@ end
 -- becomes ONE "<dungeon>;Eingang;<zone>" entry. Kill objectives keep their
 -- per-mob names (a quest with targets in two dungeons deliberately shows
 -- each mob with its own entrance).
-local function AddInstanceEntranceEntries(aTargetTable, aName, aAreaId, aPlayerContinentID, aOnlyUiMapId, aCollapse)
+local function AddInstanceEntranceEntries(aTargetTable, aName, aAreaId, aPlayerContinentID, aOnlyUiMapId, aCollapse, aSpawnTables)
 	local tEntrances = GetInstanceEntranceWps(aAreaId)
 	if not tEntrances then
 		return
@@ -1028,13 +1036,14 @@ local function AddInstanceEntranceEntries(aTargetTable, aName, aAreaId, aPlayerC
 			end
 			if not tDupe then
 				table.insert(aTargetTable[tKey], tLine)
+				tNoteSpawns(aSpawnTables, tKey, tE.areaId, tE.spots)
 			end
 		end
 	end
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
-local function CreatureIdHelper(aCreatureIds, aTargetTable, aOnly3, aOnlyUiMapId, aCollapseEntrances)
+local function CreatureIdHelper(aCreatureIds, aTargetTable, aOnly3, aOnlyUiMapId, aCollapseEntrances, aSpawnTables)
 	local _, _, tPlayerContinentID  = SkuNav.Geo:GetAreaData(SkuNav.Geo:GetCurrentAreaId())
 
 	for i, tNpcID in pairs(aCreatureIds) do
@@ -1048,7 +1057,7 @@ local function CreatureIdHelper(aCreatureIds, aTargetTable, aOnly3, aOnlyUiMapId
 					--not in the open world: route to the instance entrance instead of skipping
 					if not isUiMap then
 						if SkuDB.NpcData.Names[Sku.Loc][i] then
-							AddInstanceEntranceEntries(aTargetTable, SkuDB.NpcData.Names[Sku.Loc][i][1], is, tPlayerContinentID, aOnlyUiMapId, aCollapseEntrances)
+							AddInstanceEntranceEntries(aTargetTable, SkuDB.NpcData.Names[Sku.Loc][i][1], is, tPlayerContinentID, aOnlyUiMapId, aCollapseEntrances, aSpawnTables)
 						end
 					elseif (not aOnlyUiMapId or aOnlyUiMapId == isUiMap ) then
 						local tData = SkuDB.InternalAreaTable[is]
@@ -1073,6 +1082,7 @@ local function CreatureIdHelper(aCreatureIds, aTargetTable, aOnly3, aOnlyUiMapId
 										else
 											tRolesString = tRolesString..";"..tSubname
 										end
+										tNoteSpawns(aSpawnTables, SkuDB.NpcData.Names[Sku.Loc][i][1]..tRolesString, is, vs)
 										for sp = 1, tNumberOfSpawns do
 											if not aTargetTable[SkuDB.NpcData.Names[Sku.Loc][i][1]..tRolesString] then
 												aTargetTable[SkuDB.NpcData.Names[Sku.Loc][i][1]..tRolesString] = {}
@@ -1113,7 +1123,7 @@ local function CreatureIdHelper(aCreatureIds, aTargetTable, aOnly3, aOnlyUiMapId
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
-function SkuQuest:GetResultingWps(aSubIDTable, aSubType, aQuestID, tResultWPs, aOnly3, aOnlyUiMapId)
+function SkuQuest:GetResultingWps(aSubIDTable, aSubType, aQuestID, tResultWPs, aOnly3, aOnlyUiMapId, aSpawnTables)
 	--dprint("GetResultingWps", aSubIDTable, aSubType, aQuestID, tResultWPs, aOnly3)
 	-- [DB rework stage 3] Resolves item/creature/object chains with UNCHECKED
 	-- chained indexing (e.g. itemDataTBC[id][objectDrops] at the top of the
@@ -1144,7 +1154,7 @@ function SkuQuest:GetResultingWps(aSubIDTable, aSubType, aQuestID, tResultWPs, a
 							for is, vs in pairs(tObjectSpawns) do
 								local isUiMap = SkuNav.Geo:GetUiMapIdFromAreaId(is)
 								if not isUiMap then
-									AddInstanceEntranceEntries(tResultWPs, tObjectName or "", is, tPlayerContinentID, aOnlyUiMapId, true)
+									AddInstanceEntranceEntries(tResultWPs, tObjectName or "", is, tPlayerContinentID, aOnlyUiMapId, true, aSpawnTables)
 								elseif (not aOnlyUiMapId or aOnlyUiMapId == isUiMap ) then
 									--if is == tCurrentAreaId then
 										local tData = SkuDB.InternalAreaTable[is]
@@ -1155,6 +1165,7 @@ function SkuQuest:GetResultingWps(aSubIDTable, aSubType, aQuestID, tResultWPs, a
 													if tNumberOfSpawns > 3 and aOnly3 == true then
 														tNumberOfSpawns = 3
 													end
+													tNoteSpawns(aSpawnTables, tObjectName, is, vs)
 													for sp = 1, tNumberOfSpawns do
 														if not tResultWPs[tObjectName] then
 															tResultWPs[tObjectName] = {}
@@ -1183,10 +1194,10 @@ function SkuQuest:GetResultingWps(aSubIDTable, aSubType, aQuestID, tResultWPs, a
 				end
 			end
 			if SkuDB.itemDataTBC[tItemId] and SkuDB.itemDataTBC[tItemId][SkuDB.itemKeys["npcDrops"]] then
-				CreatureIdHelper(SkuDB.itemDataTBC[tItemId][SkuDB.itemKeys["npcDrops"]], tResultWPs, aOnly3, aOnlyUiMapId, true)
+				CreatureIdHelper(SkuDB.itemDataTBC[tItemId][SkuDB.itemKeys["npcDrops"]], tResultWPs, aOnly3, aOnlyUiMapId, true, aSpawnTables)
 			end
 			if SkuDB.itemDataTBC[tItemId] and SkuDB.itemDataTBC[tItemId][SkuDB.itemKeys["vendors"]] then
-				CreatureIdHelper(SkuDB.itemDataTBC[tItemId][SkuDB.itemKeys["vendors"]], tResultWPs, aOnly3, aOnlyUiMapId, true)
+				CreatureIdHelper(SkuDB.itemDataTBC[tItemId][SkuDB.itemKeys["vendors"]], tResultWPs, aOnly3, aOnlyUiMapId, true, aSpawnTables)
 			end
 		end
 	elseif aSubType == "object" then
@@ -1199,7 +1210,7 @@ function SkuQuest:GetResultingWps(aSubIDTable, aSubType, aQuestID, tResultWPs, a
 						--not in the open world: route to the instance entrance instead of skipping
 						if not isUiMap then
 							local tObjectName = SkuDB.objectLookup[Sku.Loc][tObjectId] or SkuDB.objectDataTBC[tObjectId][1] or L["Object name missing"]
-							AddInstanceEntranceEntries(tResultWPs, tObjectName, is, tPlayerContinentID, aOnlyUiMapId)
+							AddInstanceEntranceEntries(tResultWPs, tObjectName, is, tPlayerContinentID, aOnlyUiMapId, nil, aSpawnTables)
 						elseif isUiMap then
 							local tData = SkuDB.InternalAreaTable[is]
 							if tData then
@@ -1213,6 +1224,9 @@ function SkuQuest:GetResultingWps(aSubIDTable, aSubType, aQuestID, tResultWPs, a
 											local tObjectName = SkuDB.objectLookup[Sku.Loc][tObjectId] or SkuDB.objectDataTBC[tObjectId][1] or L["Object name missing"]
 											if not tResultWPs[tObjectName] then
 												tResultWPs[tObjectName] = {}
+											end
+											if sp == 1 then
+												tNoteSpawns(aSpawnTables, tObjectName, is, vs)
 											end
 											table.insert(tResultWPs[tObjectName], L["OBJECT"]..";"..tObjectId..";"..tObjectName..";"..tData.AreaName_lang[Sku.Loc]..";"..sp..";"..vs[sp][1]..";"..vs[sp][2])
 
@@ -1242,7 +1256,7 @@ function SkuQuest:GetResultingWps(aSubIDTable, aSubType, aQuestID, tResultWPs, a
 		end
 
 	elseif aSubType == "creature" then
-		CreatureIdHelper(aSubIDTable, tResultWPs, aOnly3, aOnlyUiMapId)
+		CreatureIdHelper(aSubIDTable, tResultWPs, aOnly3, aOnlyUiMapId, nil, aSpawnTables)
 
 	elseif aSubType == "waypoint" then
 		for i, tWaypointName in pairs(aSubIDTable) do
@@ -1256,6 +1270,7 @@ function SkuQuest:GetResultingWps(aSubIDTable, aSubType, aQuestID, tResultWPs, a
 					end			
 					if tPlayerContinentID == tData.contintentId then
 						table.insert(tResultWPs[tWaypointName], tWaypointName)
+						if aSpawnTables then aSpawnTables[tWaypointName] = tData end -- a waypoint already has world coordinates
 					else
 						table.insert(tResultWPs[tWaypointName], L["Anderer Kontinent"]..";"..tWaypointName)
 					end
@@ -1266,24 +1281,93 @@ function SkuQuest:GetResultingWps(aSubIDTable, aSubType, aQuestID, tResultWPs, a
 
 end
 ---------------------------------------------------------------------------------------------------------------------------------------
--- aGroups: array of {targets=,type=} from GetQuestTargetGroups. All groups
--- resolve into ONE name-keyed result table, so a mixed quest lists its kill
--- targets, drop/gather sources and trigger point side by side.
-local function CreateRtWpSubmenu(aParent, aGroups, aQuestID)
-	dprint("CreateRtWpSubmenu #aGroups ", #aGroups, " - aQuestID ", aQuestID)
+-- All groups resolve into ONE name-keyed result table, so a mixed quest lists its kill targets, drop/gather sources and trigger point
+-- side by side.
+local function tResolveGroups(aGroups, aQuestID, aSpawnTables)
 	local tResultWPs = {}
 	for tGi = 1, #aGroups do
-		SkuQuest:GetResultingWps(aGroups[tGi].targets, aGroups[tGi].type, aQuestID, tResultWPs)
+		SkuQuest:GetResultingWps(aGroups[tGi].targets, aGroups[tGi].type, aQuestID, tResultWPs, nil, nil, aSpawnTables)
+	end
+	return tResultWPs
+end
+
+-- The waypoints of an entry without the lines "Anderer Kontinent;..." as long as there are any here. Second value: there are none.
+local function tWpsOnThisContinent(aWps)
+	local tPrefix = L["Anderer Kontinent"]..";"
+	local tHere = {}
+	for _, tWp in ipairs(aWps) do
+		if string.sub(tWp, 1, #tPrefix) ~= tPrefix then tHere[#tHere + 1] = tWp end
+	end
+	if #tHere == 0 then return aWps, true end
+	return tHere, false
+end
+
+-- [43.12] (taken over from Sku-Ever) The targets of a quest for the menu: {label, wps, ...} each, the nearest first, what is done last. The arithmetic is in
+-- SkuQuest/Proximity.lua. aLogIndex: the place of the quest in the quest log if its objectives are meant, nil for giver and turn-in.
+local function tBuildSortedTargets(aGroups, aQuestID, aLogIndex)
+	local tProximity = SkuQuest.Proximity
+	local tContext = tProximity:GetSortContext()
+	-- The waypoints go by the area the player is in. If Sku does not know it or it lies on no continent (instance, Deeprun Tram, zone
+	-- without data), they all come back as "Anderer Kontinent", which would be a false claim: then the targets are listed as without
+	-- a position.
+	local _, _, tAreaContinentId = SkuNav.Geo:GetAreaData(SkuNav.Geo:GetCurrentAreaId())
+	if tContext and (tAreaContinentId ~= tContext.continentId or not SkuNav.Geo:GetContinentNameFromContinentId(tAreaContinentId)) then
+		tContext = nil
+	end
+	local tOpenGroups, tDoneGroups = tProximity:SplitTargetGroups(aGroups, aQuestID, aLogIndex)
+	local tRows, tSeen = {}, {}
+	local function tAddRows(aSomeGroups, aIsDone)
+		local tSpawnTables = {}
+		for tName, tWps in pairs(tResolveGroups(aSomeGroups, aQuestID, tSpawnTables)) do
+			-- a target that is still needed for something else is open
+			if not tSeen[tName] then
+				tSeen[tName] = true
+				local tWpsHere, tIsOtherContinent = tWpsOnThisContinent(tWps)
+				local tRow = {name = tName, isDone = aIsDone, wps = tWpsHere, isOtherContinent = tContext and tIsOtherContinent}
+				if tContext and tSpawnTables[tName] then
+					-- an error in the data of one target must not cost the list: it stays in, with unknown distance
+					local tOk, tDistance, tDirection = pcall(tProximity.GetNearestSpot, tProximity, tContext, tSpawnTables[tName])
+					if tOk then
+						tRow.distance, tRow.direction = tDistance, tDirection
+					else
+						dprint("quest targets: distance FAILED for", tName, "->", tostring(tDistance))
+					end
+				end
+				tRow.label = tProximity:GetTargetText(tRow, tContext ~= nil)
+				tRows[#tRows + 1] = tRow
+			end
+		end
+	end
+	tAddRows(tOpenGroups, false)
+	tAddRows(tDoneGroups, true)
+	tProximity:SortTargets(tRows)
+	return tRows
+end
+
+---------------------------------------------------------------------------------------------------------------------------------------
+-- aGroups: array of {targets=,type=} from GetQuestTargetGroups.
+-- aIsSorted: nearest first, with distance ("Aktuelle Quests"); otherwise the bare names in no order. aLogIndex: see tBuildSortedTargets.
+local function CreateRtWpSubmenu(aParent, aGroups, aQuestID, aIsSorted, aLogIndex)
+	dprint("CreateRtWpSubmenu #aGroups ", #aGroups, " - aQuestID ", aQuestID)
+	local tTargets = {}
+	if aIsSorted then
+		tTargets = tBuildSortedTargets(aGroups, aQuestID, aLogIndex)
+	else
+		for tName, tWps in pairs(tResolveGroups(aGroups, aQuestID)) do
+			tTargets[#tTargets + 1] = {label = tName, wps = tWps}
+		end
 	end
 
 	local tPlayX, tPlayY = UnitPosition("player")
 	local tRoutesInRange = SkuNav:GetAllLinkedWPsInRangeToCoords(tPlayX, tPlayY, SkuNav.MaxMetaEntryRange)--SkuOptions.db.profile["SkuNav"].nearbyWpRange)
 	
 	local tHasContent = false
-	for unitGeneralName, wpTable in pairs(tResultWPs) do
-		--dprint(unitGeneralName, wpTable)
+	for _, tTarget in ipairs(tTargets) do
+		local wpTable = tTarget.wps
 		tHasContent = true
-		local tNewMenuGeneralName = SkuOptions:InjectMenuItems(aParent, {unitGeneralName}, SkuGenericMenuItem)
+		local tNewMenuGeneralName = SkuOptions:InjectMenuItems(aParent, {tTarget.label}, SkuGenericMenuItem)
+		-- the label changes with the distance: a rebuild of the open menu finds the entry by this
+		tNewMenuGeneralName.skuIdentity = tTarget.name and "target:"..tTarget.name or nil
 		tNewMenuGeneralName.dynamic = true
 		tNewMenuGeneralName.BuildChildren = function(self)
 			if string.find(wpTable[1], L["Anderer Kontinent"]) then
@@ -1941,7 +2025,9 @@ end
 
 
 ---------------------------------------------------------------------------------------------------------------------------------------
-local function CreateQuestSubmenu(aParent, aQuestID)
+-- [43.12] aIsSorted: "Annahme", "Ziel" and "Abgabe" list the nearest first, with distance, and "Ziel" marks what is done. Only "Aktuelle
+-- Quests" asks for it; the quest database, group members and chat links keep the plain lists.
+local function CreateQuestSubmenu(aParent, aQuestID, aIsSorted)
 	local tHasEntries
 	--parent qs
 	if aQuestID then
@@ -1979,7 +2065,7 @@ local function CreateQuestSubmenu(aParent, aQuestID)
 					tNewMenuSubEntry.sorting = true
 					tNewMenuSubEntry.BuildChildren = function(self)
 						tHasEntries = true
-						CreateRtWpSubmenu(self, tGroups, aQuestID)
+						CreateRtWpSubmenu(self, tGroups, aQuestID, aIsSorted)
 					end
 				end
 			end
@@ -1998,7 +2084,7 @@ local function CreateQuestSubmenu(aParent, aQuestID)
 				end
 				tNewMenuSubEntry.BuildChildren = function(self)
 					tHasEntries = true
-					CreateRtWpSubmenu(self, tGroups, aQuestID)
+					CreateRtWpSubmenu(self, tGroups, aQuestID, aIsSorted, tGetQuestLogIndexForQuestID(aQuestID))
 				end
 			end
 
@@ -2013,7 +2099,7 @@ local function CreateQuestSubmenu(aParent, aQuestID)
 
 					tNewMenuSubEntry.BuildChildren = function(self)
 						tHasEntries = true
-						CreateRtWpSubmenu(self, tGroups, aQuestID)
+						CreateRtWpSubmenu(self, tGroups, aQuestID, aIsSorted)
 					end
 				end
 			end
@@ -2577,7 +2663,7 @@ local function tBuildQuestEntries(aParent, aHeader)
 			SkuOptions.currentMenuPosition.textFull = SkuQuest:GetTTSText(self.questLogId)
 		end
 		tEntry.BuildChildren = function(self)
-			CreateQuestSubmenu(self, tRow.questID)
+			CreateQuestSubmenu(self, tRow.questID, true)
 		end
 	end
 end

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sku v43.12 - patch notes</title>
+<link rel="stylesheet" href="../../sku.css">
+</head>
+<body>
+<nav aria-label="Patch notes language">
+<ul class="langnav">
+<li><span aria-current="page" lang="en">English</span></li>
+<li><a href="../de/v43.12.html" lang="de" hreflang="de">Deutsch</a></li>
+<li><a href="../fr/v43.12.html" lang="fr" hreflang="fr">Français</a></li>
+</ul>
+</nav>
+<h1>Sku v43.12 - patch notes</h1>
+<nav aria-label="Patch note navigation">
+<ul class="pagenav">
+<li><a href="index.html">All patch notes</a></li>
+<li><a href="v43.11-tools.html">Older version: v43.11-tools</a></li>
+<li><a href="../../index.html">Sku download page</a></li>
+</ul>
+</nav>
+<main>
+<h2>Overview</h2>
+<h3>Changes</h3>
+<ul>
+<li>Quest book: in "Current Quests" the nearest entries of the target, accept and turn-in lists now come first, with spoken distance and compass direction. Taken over from Sku-Ever.</li>
+</ul>
+<h3>Bugfixes</h3>
+<ul>
+<li>NPC window: the quest list of an NPC now always says whether a quest is accepted or available, in front of its name.</li>
+</ul>
+<h2>Quest book: the nearest target comes first</h2>
+<p><strong>Simple:</strong> if a quest has several targets, the nearest one is at the top of the target list. Distance and compass direction are spoken after each target. Finished targets are at the bottom, marked "(Completed)". Targets on another continent come after those within reach. The accept and turn-in lists are sorted the same way. This always applies, whatever sorting is chosen for the quests.</p>
+<p><strong>Technical:</strong> SkuQuest/Options.lua collects the spawn points of each target, SkuQuest/Proximity.lua calculates the distance to the nearest one and sorts. The quest database, group members and chat links keep the plain list.</p>
+<h2>NPC window: quest state in front of the name</h2>
+<p><strong>Simple:</strong> with some NPCs, the quest list did not say whether a quest was already accepted or still available. It is now always spoken.</p>
+<p><strong>Technical:</strong> SkuCore/LocalMenu.lua reads the state from the button (isActive) instead of the icon, because Questie replaces the icons.</p>
+</main>
+<hr>
+<nav aria-label="Patch note navigation">
+<ul class="pagenav">
+<li><a href="index.html">All patch notes</a></li>
+<li><a href="v43.11-tools.html">Older version: v43.11-tools</a></li>
+<li><a href="../../index.html">Sku download page</a></li>
+</ul>
+</nav>
+</body>
+</html>

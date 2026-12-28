@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sku v43.12 - notes de version</title>
+<link rel="stylesheet" href="../../sku.css">
+</head>
+<body>
+<nav aria-label="Langue des notes de version">
+<ul class="langnav">
+<li><a href="../en/v43.12.html" lang="en" hreflang="en">English</a></li>
+<li><a href="../de/v43.12.html" lang="de" hreflang="de">Deutsch</a></li>
+<li><span aria-current="page" lang="fr">Français</span></li>
+</ul>
+</nav>
+<h1>Sku v43.12 - notes de version</h1>
+<nav aria-label="Navigation dans les notes de version">
+<ul class="pagenav">
+<li><a href="index.html">Toutes les notes de version</a></li>
+<li><a href="v43.11-tools.html">Version plus ancienne : v43.11-tools</a></li>
+<li><a href="../../index-fr.html">Page de téléchargement de Sku</a></li>
+</ul>
+</nav>
+<main>
+<h2>Aperçu</h2>
+<h3>Changements</h3>
+<ul>
+<li>Journal de quêtes : dans « Quêtes actuelles », les entrées les plus proches des listes d'objectifs, d'acceptation et de remise sont maintenant en premier, avec annonce de la distance et de la direction. Repris de Sku-Ever.</li>
+</ul>
+<h3>Corrections</h3>
+<ul>
+<li>Fenêtre de PNJ : la liste des quêtes d'un PNJ indique maintenant toujours, devant le nom, si une quête est acceptée ou disponible.</li>
+</ul>
+<h2>Journal de quêtes : l'objectif le plus proche en premier</h2>
+<p><strong>Simple :</strong> si une quête a plusieurs objectifs, le plus proche est en haut de la liste. La distance et la direction sont annoncées après chaque objectif. Les objectifs terminés sont en bas, précédés de « (Terminé) ». Les objectifs sur un autre continent viennent après ceux qui sont accessibles. Les listes d'acceptation et de remise sont triées de la même façon. Cela vaut toujours, quel que soit le tri choisi pour les quêtes.</p>
+<p><strong>Technique :</strong> SkuQuest/Options.lua rassemble les points d'apparition de chaque objectif, SkuQuest/Proximity.lua calcule la distance du plus proche et trie. La base de quêtes, les membres du groupe et les liens de discussion gardent la liste simple.</p>
+<h2>Fenêtre de PNJ : l'état de la quête devant le nom</h2>
+<p><strong>Simple :</strong> chez certains PNJ, la liste n'indiquait pas si une quête était déjà acceptée ou encore disponible. C'est maintenant toujours annoncé.</p>
+<p><strong>Technique :</strong> SkuCore/LocalMenu.lua lit l'état sur le bouton (isActive) et non sur l'icône, car Questie remplace les icônes.</p>
+</main>
+<hr>
+<nav aria-label="Navigation dans les notes de version">
+<ul class="pagenav">
+<li><a href="index.html">Toutes les notes de version</a></li>
+<li><a href="v43.11-tools.html">Version plus ancienne : v43.11-tools</a></li>
+<li><a href="../../index-fr.html">Page de téléchargement de Sku</a></li>
+</ul>
+</nav>
+</body>
+</html>

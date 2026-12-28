@@ -4,6 +4,34 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Aenderungen in Sku v43.12
+
+    Überblick
+
+        Änderungen
+            Questbuch: In "Aktuelle Quests" stehen bei "Ziel", "Annahme" und "Abgabe" die nächsten Einträge jetzt oben, mit Ansage von Entfernung und Himmelsrichtung. Von Sku-Ever übernommen.
+
+        Fehlerbehebungen
+            NPC-Fenster: In der Questliste eines NPC steht jetzt immer "Angenommene Quest" oder "Verfügbare Quest" vor dem Namen.
+
+    Questbuch: das nächste Ziel steht oben
+        Einfach: Hat eine Quest mehrere Ziele, steht im Ordner "Ziel" das nächste oben. Hinter
+            jedem Ziel werden Entfernung und Himmelsrichtung angesagt. Erledigte Ziele stehen
+            unten, mit "(Fertig)" davor. Ziele auf einem anderen Kontinent stehen hinter den
+            erreichbaren. "Annahme" und "Abgabe" sind genauso sortiert. Das gilt immer, egal
+            welche Sortierung für die Quests gewählt ist.
+        Technisch: SkuQuest/Options.lua sammelt zu jedem Ziel die Spawnpunkte,
+            SkuQuest/Proximity.lua rechnet die Entfernung zum nächsten davon und sortiert.
+            Questdatenbank, Gruppenmitglieder und Chat-Links behalten die einfache Liste.
+
+    NPC-Fenster: Quest-Status vor dem Namen
+        Einfach: Bei manchen NPC fehlte vor den Quests, ob sie schon angenommen oder noch
+            verfügbar sind. Das wird jetzt immer angesagt.
+        Technisch: SkuCore/LocalMenu.lua liest den Status vom Knopf (isActive) statt vom
+            Symbol, denn Questie tauscht die Symbole aus.
+
+
+-------------------------------------------------------------------------------------------------------
 Aenderungen in Sku v43.11-tools - Installer 5.9, keine neue Addon-Version
 
     Überblick

@@ -7,6 +7,35 @@ versions antérieures, voir « Patch Notes Sku EN.txt » ou « Patch Notes Sku D
 
 
 -------------------------------------------------------------------------------------------------------
+Changements dans Sku v43.12
+
+    Aperçu
+
+        Changements
+            Journal de quêtes : dans « Quêtes actuelles », les entrées les plus proches des listes d'objectifs, d'acceptation et de remise sont maintenant en premier, avec annonce de la distance et de la direction. Repris de Sku-Ever.
+
+        Corrections
+            Fenêtre de PNJ : la liste des quêtes d'un PNJ indique maintenant toujours, devant le nom, si une quête est acceptée ou disponible.
+
+    Journal de quêtes : l'objectif le plus proche en premier
+        Simple : si une quête a plusieurs objectifs, le plus proche est en haut de la liste. La
+            distance et la direction sont annoncées après chaque objectif. Les objectifs
+            terminés sont en bas, précédés de « (Terminé) ». Les objectifs sur un autre
+            continent viennent après ceux qui sont accessibles. Les listes d'acceptation et de
+            remise sont triées de la même façon. Cela vaut toujours, quel que soit le tri
+            choisi pour les quêtes.
+        Technique : SkuQuest/Options.lua rassemble les points d'apparition de chaque objectif,
+            SkuQuest/Proximity.lua calcule la distance du plus proche et trie. La base de
+            quêtes, les membres du groupe et les liens de discussion gardent la liste simple.
+
+    Fenêtre de PNJ : l'état de la quête devant le nom
+        Simple : chez certains PNJ, la liste n'indiquait pas si une quête était déjà acceptée ou
+            encore disponible. C'est maintenant toujours annoncé.
+        Technique : SkuCore/LocalMenu.lua lit l'état sur le bouton (isActive) et non sur
+            l'icône, car Questie remplace les icônes.
+
+
+-------------------------------------------------------------------------------------------------------
 Changements dans Sku v43.11-tools - installateur 5.9, pas de nouvelle version de l'addon
 
     Aperçu

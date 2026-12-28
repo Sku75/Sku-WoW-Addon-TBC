@@ -4,6 +4,34 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Changes in Sku v43.12
+
+    Overview
+
+        Changes
+            Quest book: in "Current Quests" the nearest entries of the target, accept and turn-in lists now come first, with spoken distance and compass direction. Taken over from Sku-Ever.
+
+        Bugfixes
+            NPC window: the quest list of an NPC now always says whether a quest is accepted or available, in front of its name.
+
+    Quest book: the nearest target comes first
+        Simple: if a quest has several targets, the nearest one is at the top of the target
+            list. Distance and compass direction are spoken after each target. Finished
+            targets are at the bottom, marked "(Completed)". Targets on another continent come
+            after those within reach. The accept and turn-in lists are sorted the same way.
+            This always applies, whatever sorting is chosen for the quests.
+        Technical: SkuQuest/Options.lua collects the spawn points of each target,
+            SkuQuest/Proximity.lua calculates the distance to the nearest one and sorts. The
+            quest database, group members and chat links keep the plain list.
+
+    NPC window: quest state in front of the name
+        Simple: with some NPCs, the quest list did not say whether a quest was already accepted
+            or still available. It is now always spoken.
+        Technical: SkuCore/LocalMenu.lua reads the state from the button (isActive) instead of
+            the icon, because Questie replaces the icons.
+
+
+-------------------------------------------------------------------------------------------------------
 Changes in Sku v43.11-tools - installer 5.9, no new addon version
 
     Overview

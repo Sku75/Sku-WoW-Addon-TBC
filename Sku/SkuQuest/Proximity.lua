@@ -728,3 +728,76 @@ function P:GetDistanceText(aRow, aHasContext)
 	local tHasDirection = aRow.distance > 0 and (aRow.direction or "") ~= ""
 	return (aRow.isTurnIn and ";"..L["Questabgabe"] or "")..";"..aRow.distance..L[";Meter"]..(tHasDirection and ";"..aRow.direction or "")
 end
+
+---------------------------------------------------------------------------------------------------------------------------------------
+-- [43.12] The same for the targets inside a quest ("Annahme", "Ziel", "Abgabe"), taken over from Sku-Ever.
+-- Distance and direction to the nearest spot of one target, or nil. aSpots: a list of spawn tables, or {worldX, worldY} for a waypoint.
+function P:GetNearestSpot(aCtx, aSpots)
+	if aSpots.worldX then
+		local tDistance = math.sqrt((aSpots.worldX - aCtx.playerX) ^ 2 + (aSpots.worldY - aCtx.playerY) ^ 2)
+		return math.floor(tDistance + 0.5), SkuNav.Geo:GetDirectionToAsString(aSpots.worldX, aSpots.worldY)
+	end
+	return tNearestSpot(aCtx, aSpots)
+end
+
+-- the objective kinds of the game for the group types of SkuQuest:GetQuestTargetGroups
+local KIND_BY_GROUP_TYPE = {creature = "monster", object = "object", item = "item"}
+
+-- Parts the groups of SkuQuest:GetQuestTargetGroups into those with open and those with done targets. Done is only what is done for
+-- certain, see tMarkDone; an ID that also belongs to an open objective is open. aLogIndex nil: nothing is done.
+function P:SplitTargetGroups(aGroups, aQuestId, aLogIndex)
+	if not aLogIndex then return aGroups, {} end
+	local _, _, _, _, _, tIsComplete = GetQuestLogTitle(aLogIndex)
+	if tIsComplete == 1 then return {}, aGroups end
+
+	local tLines = tReadProgress(aLogIndex)
+	-- [kind][id] = true only if every objective with this ID is done
+	local tDoneIds = {monster = {}, object = {}, item = {}}
+	for _, tObjective in ipairs((tObjectivesWithState(aQuestId, tLines))) do
+		local tIds = tDoneIds[tObjective.kind]
+		for _, tId in ipairs(tObjective.ids) do
+			tIds[tId] = tIds[tId] ~= false and tObjective.isDone or false
+		end
+	end
+	-- the trigger spot has no name to match: it is done when the game has "event" lines (nil: none) and all of them are finished
+	local tIsEventDone
+	for _, tLine in ipairs(tLines) do
+		if tLine.kind == "event" then tIsEventDone = tIsEventDone ~= false and tLine.isFinished end
+	end
+
+	local tOpenGroups, tDoneGroups = {}, {}
+	for _, tGroup in ipairs(aGroups) do
+		local tKind = KIND_BY_GROUP_TYPE[tGroup.type]
+		local tOpen, tDone = {}, {}
+		for _, tTarget in ipairs(tGroup.targets) do
+			local tIsDone = tIsEventDone
+			if tKind then tIsDone = tDoneIds[tKind][tTarget] end
+			table.insert(tIsDone and tDone or tOpen, tTarget)
+		end
+		tOpenGroups[#tOpenGroups + 1] = {targets = tOpen, type = tGroup.type}
+		tDoneGroups[#tDoneGroups + 1] = {targets = tDone, type = tGroup.type}
+	end
+	return tOpenGroups, tDoneGroups
+end
+
+-- Sorts the targets of a quest in place: open before done, then by distance, then unknown distance, then other continent, then by name.
+-- Row: {name, isDone, isOtherContinent, distance, direction}. Without a position the last three are missing: the names decide.
+function P:SortTargets(aRows)
+	for _, tRow in ipairs(aRows) do
+		tRow.sortName = string.lower(SkuOptions.FoldAccents(tRow.name))
+		tRow.sortGroup = (tRow.isDone and 10 or 0) + (tRow.isOtherContinent and 3 or tRow.distance and 1 or 2)
+	end
+	table.sort(aRows, function(a, b)
+		if a.sortGroup ~= b.sortGroup then return a.sortGroup < b.sortGroup end
+		if a.distance ~= b.distance then return (a.distance or 0) < (b.distance or 0) end
+		if a.sortName ~= b.sortName then return a.sortName < b.sortName end
+		return a.name < b.name
+	end)
+end
+
+-- What the entry of a target says: "(Fertig) Gnoll;120 Meter;nord", "Gnoll;Anderer Kontinent", "Gnoll;Entfernung unbekannt" or the name.
+function P:GetTargetText(aRow, aHasContext)
+	local tText = (aRow.isDone and L["(Fertig) "] or "")..aRow.name
+	if aRow.isOtherContinent then return tText..";"..L["Anderer Kontinent"] end
+	return tText..self:GetDistanceText(aRow, aHasContext)
+end
