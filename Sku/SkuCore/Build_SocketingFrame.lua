@@ -25,11 +25,6 @@
 ---------------------------------------------------------------------------------------------------------------------------------------
 local MODULE_PART = "Socketing"
 local L = Sku.L
-local GetContainerItemInfo = Sku.Compat.GetContainerItemInfo
-local GetContainerNumSlots = Sku.Compat.GetContainerNumSlots
-local GetItemInfo = Sku.Compat.GetItemInfo
-local GetItemInfoInstant = Sku.Compat.GetItemInfoInstant
-local PickupContainerItem = Sku.Compat.PickupContainerItem
 local _G = _G
 
 SkuCore = SkuCore or LibStub("AceAddon-3.0"):NewAddon("SkuCore", "AceConsole-3.0", "AceEvent-3.0")
@@ -99,15 +94,15 @@ local function tIsGem(aItemLink, aItemId)
    -- Bevorzugt: GetItemInfoInstant — liefert auch bei Cache-Miss
    -- sofort die Klasse/Subklasse zurück (z. B. nach frisch gekauften
    -- Items aus dem AH, deren GetItemInfo noch nicht geladen ist).
-   if GetItemInfoInstant then
+   if _G.GetItemInfoInstant then
       local _, itemType, itemSubType, itemEquipLoc, _, classID, subClassID =
-         tSafe(GetItemInfoInstant, aItemId or aItemLink)
+         tSafe(_G.GetItemInfoInstant, aItemId or aItemLink)
       if tClassifyGem(itemType, itemSubType, itemEquipLoc, classID, subClassID) then return true end
    end
 
    -- Fallback auf GetItemInfo (gleiche Checks, falls Instant fehlt).
    local itemName, _, _, _, _, itemType, itemSubType, _, itemEquipLoc, _, _, classId, subClassId =
-      tSafe(GetItemInfo, aItemLink)
+      tSafe(_G.GetItemInfo, aItemLink)
    if tClassifyGem(itemType, itemSubType, itemEquipLoc, classId, subClassId) then return true end
    -- 4. Tooltip-Parsing über GetRegions() — funktioniert unabhängig
    --    von Cache und globalen FontString-Namen.
@@ -149,8 +144,8 @@ local function tBagSlotLink(bag, slot)
          return info.hyperlink, info.itemID
       end
    end
-   if GetContainerItemInfo then
-      local ok, a, b, c, d, e, f, g, h, i, j = pcall(GetContainerItemInfo, bag, slot)
+   if _G.GetContainerItemInfo then
+      local ok, a, b, c, d, e, f, g, h, i, j = pcall(_G.GetContainerItemInfo, bag, slot)
       if ok then
          -- Wenn 'a' eine Tabelle ist, war die alte API auf eine
          -- Wrapper-Variante umgestellt — Tabelle auswerten.
@@ -179,15 +174,15 @@ local function tCollectBagGems()
       local tNumSlots = 0
       if _G.C_Container and _G.C_Container.GetContainerNumSlots then
          tNumSlots = tSafe(_G.C_Container.GetContainerNumSlots, bag) or 0
-      elseif GetContainerNumSlots then
-         tNumSlots = tSafe(GetContainerNumSlots, bag) or 0
+      elseif _G.GetContainerNumSlots then
+         tNumSlots = tSafe(_G.GetContainerNumSlots, bag) or 0
       end
       tDiag[#tDiag + 1] = "bag" .. bag .. "=" .. tNumSlots
       for slot = 1, tNumSlots do
          local link, id = tBagSlotLink(bag, slot)
          if link then
             id = id or (link:match("item:(%d+)") and tonumber(link:match("item:(%d+)")))
-            local name = (GetItemInfo and tSafe(GetItemInfo, link)) or link
+            local name = (_G.GetItemInfo and tSafe(_G.GetItemInfo, link)) or link
             local isGem = tIsGem(link, id)
             if isGem then
                -- id mit aufnehmen, damit der Menü-Eintrag den Sku-
@@ -201,8 +196,8 @@ local function tCollectBagGems()
             if Sku.debug and (Sku.debug.log or Sku.debug.print) then
                pcall(function()
                   local classID, subClassID, equipLoc, iSubType
-                  if GetItemInfoInstant then
-                     local _, t, st, el, _, c, sc = GetItemInfoInstant(id or link)
+                  if _G.GetItemInfoInstant then
+                     local _, t, st, el, _, c, sc = _G.GetItemInfoInstant(id or link)
                      classID, subClassID, equipLoc, iSubType = c, sc, el, st
                   end
                   dprint("socket.gems", "slot scan", {
@@ -302,8 +297,8 @@ local function tBagSlotFrame(aBag, aSlot)
    local tNumSlots = 0
    if _G.C_Container and _G.C_Container.GetContainerNumSlots then
       tNumSlots = tSafe(_G.C_Container.GetContainerNumSlots, aBag) or 0
-   elseif GetContainerNumSlots then
-      tNumSlots = tSafe(GetContainerNumSlots, aBag) or 0
+   elseif _G.GetContainerNumSlots then
+      tNumSlots = tSafe(_G.GetContainerNumSlots, aBag) or 0
    end
    if tNumSlots <= 0 then return nil end
    local tName = "ContainerFrame" .. tContainerNum .. "Item" .. (tNumSlots - aSlot + 1)
@@ -413,8 +408,8 @@ local function tBuildPlaceGemMenu(aParent, aSocketIdx)
                   pcall(tSlotFrame.Click, tSlotFrame, "LeftButton")
                   pcall(tSocketFrame.Click, tSocketFrame, "LeftButton")
                else
-                  if PickupContainerItem then
-                     PickupContainerItem(tGem.bag, tGem.slot)
+                  if _G.PickupContainerItem then
+                     _G.PickupContainerItem(tGem.bag, tGem.slot)
                   end
                   if _G.ClickSocketButton then
                      _G.ClickSocketButton(aSocketIdx)
@@ -473,11 +468,11 @@ local function tSocketCurrentGemText(aIdx)
    local newLink = _G.GetNewSocketLink   and tSafe(_G.GetNewSocketLink, aIdx)
    local existLink = _G.GetExistingSocketLink and tSafe(_G.GetExistingSocketLink, aIdx)
    if newLink then
-      local name = (GetItemInfo and tSafe(GetItemInfo, newLink)) or newLink
+      local name = (_G.GetItemInfo and tSafe(_G.GetItemInfo, newLink)) or newLink
       return string.format(L["neu: %s"], name)
    end
    if existLink then
-      local name = (GetItemInfo and tSafe(GetItemInfo, existLink)) or existLink
+      local name = (_G.GetItemInfo and tSafe(_G.GetItemInfo, existLink)) or existLink
       return name
    end
    return L["leer"]

@@ -1,15 +1,6 @@
 ﻿local MODULE_NAME = "SkuChat"
 local _G = _G
 local L = Sku.L
-local BetterDate = Sku.Compat.BetterDate
-local GetContainerItemInfo = Sku.Compat.GetContainerItemInfo
-local GetContainerNumSlots = Sku.Compat.GetContainerNumSlots
-local GetNumQuestLogEntries = Sku.Compat.GetNumQuestLogEntries
-local GetQuestLogTitle = Sku.Compat.GetQuestLogTitle
-
--- File-level state that used to leak into _G through a missing "local".
-local GetColoredName, MaskBattleNetNames, _, tSkuCurrentLineDatalinktItemId,
-	tSkuCurrentLineDatalinktTextFirstLine, tSkuCurrentLineDatalinktTextFull
 
 SkuChat = LibStub("AceAddon-3.0"):NewAddon("SkuChat", "AceConsole-3.0", "AceEvent-3.0")
 
@@ -1720,13 +1711,11 @@ function GetColoredName(event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, a
 	return arg2 
 end
 
--- Local on purpose: Blizzard's chat code defines global functions with these names,
--- and a global redefinition from here would replace (and taint) Blizzard's own.
-local function RemoveExtraSpaces(str)
+function RemoveExtraSpaces(str)
 	return string.gsub(str, "     +", "    ") 	--Replace all instances of 5+ spaces with only 4 spaces.
 end
 
-local function RemoveNewlines(str)
+function RemoveNewlines(str)
 	return string.gsub(str, "\n", "") 
 end
 
@@ -2299,32 +2288,32 @@ function SkuChat_DisplayLevelUp(self, level, ...)
 	end
 	self:AddMessage(tMessagetype, string, info.r, info.g, info.b, info.id) 
 
-	if ( (arg4 or 0) > 0 ) then
+	if ( arg4 > 0 ) then
 		string = format(GetText("LEVEL_UP_CHAR_POINTS", nil, arg4), arg4) 
 		self:AddMessage(tMessagetype, string, info.r, info.g, info.b, info.id) 
 	end
 
-	if ( (arg5 or 0) > 0 ) then
+	if ( arg5 > 0 ) then
 		string = format(LEVEL_UP_STAT, SPELL_STAT1_NAME, arg5) 
 		self:AddMessage(tMessagetype, string, info.r, info.g, info.b, info.id) 
 	end
 
-	if ( (arg6 or 0) > 0 ) then
+	if ( arg6 > 0 ) then
 		string = format(LEVEL_UP_STAT, SPELL_STAT2_NAME, arg6) 
 		self:AddMessage(tMessagetype, string, info.r, info.g, info.b, info.id) 
 	end
 
-	if ( (arg7 or 0) > 0 ) then
+	if ( arg7 > 0 ) then
 		string = format(LEVEL_UP_STAT, SPELL_STAT3_NAME, arg7) 
 		self:AddMessage(tMessagetype, string, info.r, info.g, info.b, info.id) 
 	end
 
-	if ( (arg8 or 0) > 0 ) then
+	if ( arg8 > 0 ) then
 		string = format(LEVEL_UP_STAT, SPELL_STAT4_NAME, arg8) 
 		self:AddMessage(tMessagetype, string, info.r, info.g, info.b, info.id) 
 	end
 
-	if ( (arg9 or 0) > 0 ) then
+	if ( arg9 > 0 ) then
 		string = format(LEVEL_UP_STAT, SPELL_STAT5_NAME, arg9) 
 		self:AddMessage(tMessagetype, string, info.r, info.g, info.b, info.id) 
 	end
@@ -2348,15 +2337,15 @@ function SkuChat:ShortenChannelName(aChannelName)
 	end
 
 	local tDefaultNames = {
-		["WorldDefense]"] = "WD]",
-		["GuildRecruitment]"] = "GR]",
-		["LookingForGroup]"] = "LFG]",
-		["Guild]"] = "G]",
-		["Party]"] = "P]",
-		["Raid]"] = "R]",
-		["%. General %- .*"] = ". GEN",
-		["%. Trade %- .*"] = ". TRADE",
-		["%. LocalDefense %- .*"] = ". LD",
+		["WorldDefense".."\]"] = "WD".."]",
+		["GuildRecruitment".."\]"] = "GR".."]",
+		["LookingForGroup".."\]"] = "LFG".."]",
+		["Guild".."\]"] = "G".."]",
+		["Party".."\]"] = "P".."]",
+		["Raid".."\]"] = "R".."]",
+		["\. ".."General".." \- .*"] = ". ".."GEN",
+		["\. ".."Trade".." \- .*"] = ". ".."TRADE",
+		["\. ".."LocalDefense".." \- .*"] = ". ".."LD",
 	}	
 	
 	for i, v in pairs(tDefaultNames) do
@@ -2663,10 +2652,10 @@ function SkuChat:OnInitialize()
 		local title
 		local logIdx -- Quest-Log-Index, falls im Log
 		-- 1) eigenes Log: finde Index zur Quest-ID
-		if GetNumQuestLogEntries and GetQuestLogTitle then
-			local tNum = GetNumQuestLogEntries() or 0
+		if _G.GetNumQuestLogEntries and _G.GetQuestLogTitle then
+			local tNum = _G.GetNumQuestLogEntries() or 0
 			for i = 1, tNum do
-				local t, lvl, _, isHeader, _, _, _, qid = GetQuestLogTitle(i)
+				local t, lvl, _, isHeader, _, _, _, qid = _G.GetQuestLogTitle(i)
 				if not isHeader and qid == questID then
 					title = t
 					if lvl then level = lvl end
@@ -2693,8 +2682,7 @@ function SkuChat:OnInitialize()
 		local full
 		if logIdx and SkuQuest and SkuQuest.GetTTSText then
 			local ok, txt = pcall(function()
-				-- on Forever GetTTSText takes the quest ID; logIdx only says that the quest is in the log
-				return SkuQuest:GetTTSText(Sku.isForever and questID or logIdx)
+				return SkuQuest:GetTTSText(logIdx)
 			end)
 			if ok and txt and txt ~= "" then
 				full = txt
@@ -4239,11 +4227,7 @@ function SkuChat:PLAYER_ENTERING_WORLD(...)
 	end
 
 	Blizzard_CombatLog_CurrentSettings = SkuSettings:Sub("SkuChat", nil, "global").CombatLogFilters[SkuSettings:Sub("SkuChat").CombatLog.currentFilter]
-	-- Blizzard_CombatLog_ApplyFilters doesn't exist on every client (WoW Forever); when it threw
-	-- here, everything below (default tabs, audio log, TTS voice list) never ran.
-	if Blizzard_CombatLog_ApplyFilters then
-		Blizzard_CombatLog_ApplyFilters(Blizzard_CombatLog_CurrentSettings)
-	end
+	Blizzard_CombatLog_ApplyFilters(Blizzard_CombatLog_CurrentSettings)
 	
 
 	--init audio log stuff
@@ -4254,12 +4238,7 @@ function SkuChat:PLAYER_ENTERING_WORLD(...)
 
 	--remove aws polly dev voices on my system
 	SkuChat.WowTtsVoices = {}
-	local tTtsVoicesOk, tTtsVoicesList = pcall(C_VoiceChat.GetTtsVoices)
-	if not tTtsVoicesOk or type(tTtsVoicesList) ~= "table" then
-		dprint("SkuChat: GetTtsVoices failed, empty voice list:", tTtsVoicesList)
-		tTtsVoicesList = {}
-	end
-	for i, v in pairs(tTtsVoicesList) do
+	for i, v in pairs(C_VoiceChat.GetTtsVoices()) do
 		if not string.find(v.name, "Polly") then
 			SkuChat.WowTtsVoices[i] = v.name
 		end

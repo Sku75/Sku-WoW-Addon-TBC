@@ -3,43 +3,7 @@
 ---------------------------------------------------------------------------------------------------------------------------------------
 local MODULE_NAME = "SkuOptions"
 local L = Sku.L
-local BOOKTYPE_SPELL = Sku.Compat.BOOKTYPE_SPELL
-local ExpandAllFactionHeaders = Sku.Compat.ExpandAllFactionHeaders
-local GetCoinText = Sku.Compat.GetCoinText
-local GetContainerItemInfo = Sku.Compat.GetContainerItemInfo
-local GetContainerItemLink = Sku.Compat.GetContainerItemLink
-local GetContainerNumFreeSlots = Sku.Compat.GetContainerNumFreeSlots
-local GetContainerNumSlots = Sku.Compat.GetContainerNumSlots
-local GetFactionInfo = Sku.Compat.GetFactionInfo
-local GetInventoryAlertStatus = Sku.Compat.GetInventoryAlertStatus
-local GetItemCooldown = Sku.Compat.GetItemCooldown
-local GetItemInfo = Sku.Compat.GetItemInfo
-local GetNumFactions = Sku.Compat.GetNumFactions
-local GetNumSkillLines = Sku.Compat.GetNumSkillLines
-local GetNumSpellTabs = Sku.Compat.GetNumSpellTabs
-local GetNumTrackingTypes = Sku.Compat.GetNumTrackingTypes
-local GetQuestLogFrame = Sku.Compat.GetQuestLogFrame
-local GetPetHappiness = Sku.Compat.GetPetHappiness
-local GetPetTrainingPoints = Sku.Compat.GetPetTrainingPoints
-local GetSkillLineInfo = Sku.Compat.GetSkillLineInfo
-local GetSpellBookItemName = Sku.Compat.GetSpellBookItemName
-local GetSpellCooldown = Sku.Compat.GetSpellCooldown
-local GetSpellTabInfo = Sku.Compat.GetSpellTabInfo
-local GetTrackingInfo = Sku.Compat.GetTrackingInfo
-local GuildRoster = Sku.Compat.GuildRoster
-local IsPassiveSpell = Sku.Compat.IsPassiveSpell
-local IsSpellKnown = Sku.Compat.IsSpellKnown
-local LeaveParty = Sku.Compat.LeaveParty
-local PickupContainerItem = Sku.Compat.PickupContainerItem
-local SocketContainerItem = Sku.Compat.SocketContainerItem
-local SplitContainerItem = Sku.Compat.SplitContainerItem
-local UnitBuff = Sku.Compat.UnitBuff
-local UnitDebuff = Sku.Compat.UnitDebuff
-local UseContainerItem = Sku.Compat.UseContainerItem
 local _G = _G
-
--- File-level state that used to leak into _G through a missing "local".
-local nDCFAddMessage, tFrame, tItem, tPowerString
 local slower = string.lower
 
 
@@ -188,11 +152,7 @@ end
 ---@param input string
 function SkuOptions:SlashFuncPquit(input)
 	--print("SlashFuncPquit", input)
-	local tInGroup = IsInGroup()
 	LeaveParty()
-	if tInGroup then
-		SkuOptions.Voice:OutputStringBTtts(L["MOB_GroupLeft"], true, true, 0.2, nil, nil, nil, 2)
-	end
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
@@ -609,19 +569,6 @@ function SkuOptions:SlashFunc(input, aSilent)
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
--- Re-arm the modules against the new profile's settings. SkuCore first: its OnEnable applies the
--- profile's Features on/off states (ApplyModuleEnabledStates), so the IsEnabled checks after it see
--- the new profile. A module the player switched off (or one not available on this client) is not
--- re-armed. One failing module does not stop the others, and its error is reported, not swallowed.
-local function tReArmModules()
-	for _, tModule in ipairs({SkuCore, SkuChat, SkuMob, SkuNav, SkuQuest, SkuAuras, SkuAdventureGuide, SkuOptions}) do
-		if tModule and (tModule == SkuCore or tModule == SkuOptions or tModule:IsEnabled()) then
-			xpcall(tModule.OnEnable, geterrorhandler(), tModule)
-		end
-	end
-end
-
----------------------------------------------------------------------------------------------------------------------------------------
 function SkuOptions:OnProfileChanged()
 	-- No SkuCore.AutoChange guard any more: nothing switches the profile behind
 	-- the player's back now that the standard profiles are created as bare keys
@@ -633,7 +580,14 @@ function SkuOptions:OnProfileChanged()
 	SkuOptions:SkuKeyBindsUpdate(true)
 	SkuCore.GameWorldObjects:GameWorldObjectsOnLogin()
 	
-	tReArmModules()
+  	if SkuCore then pcall(function() SkuCore:OnEnable() end) end
+	if SkuChat then pcall(function() SkuChat:OnEnable() end) end
+	if SkuMob then pcall(function() SkuMob:OnEnable() end) end
+	if SkuNav then pcall(function() SkuNav:OnEnable() end) end
+	if SkuQuest then pcall(function() SkuQuest:OnEnable() end) end
+	if SkuAuras then pcall(function() SkuAuras:OnEnable() end) end
+	if SkuAdventureGuide then pcall(function() SkuAdventureGuide:OnEnable() end) end
+	if SkuOptions then pcall(function() SkuOptions:OnEnable() end) end
 
 	SkuOptions:SkuKeyBindsUpdate()
 
@@ -649,7 +603,14 @@ function SkuOptions:OnProfileCopied()
 	SkuOptions:SkuKeyBindsUpdate(true)
 	SkuCore.GameWorldObjects:GameWorldObjectsOnLogin()
 
-	tReArmModules()
+  	if SkuCore then pcall(function() SkuCore:OnEnable() end) end
+	if SkuChat then pcall(function() SkuChat:OnEnable() end) end
+	if SkuMob then pcall(function() SkuMob:OnEnable() end) end
+	if SkuNav then pcall(function() SkuNav:OnEnable() end) end
+	if SkuQuest then pcall(function() SkuQuest:OnEnable() end) end
+	if SkuAuras then pcall(function() SkuAuras:OnEnable() end) end
+	if SkuAdventureGuide then pcall(function() SkuAdventureGuide:OnEnable() end) end
+	if SkuOptions then pcall(function() SkuOptions:OnEnable() end) end
 
 	SkuOptions:SkuKeyBindsUpdate()
 
@@ -684,7 +645,14 @@ function SkuOptions:OnProfileReset()
 	SkuCore.Aq:AqOnLogin()
 	SkuCore.DamageMeter:DamageMeterOnLogin()
 	
-	tReArmModules()
+  	if SkuCore then pcall(function() SkuCore:OnEnable() end) end
+	if SkuChat then pcall(function() SkuChat:OnEnable() end) end
+	if SkuMob then pcall(function() SkuMob:OnEnable() end) end
+	if SkuNav then pcall(function() SkuNav:OnEnable() end) end
+	if SkuQuest then pcall(function() SkuQuest:OnEnable() end) end
+	if SkuAuras then pcall(function() SkuAuras:OnEnable() end) end
+	if SkuAdventureGuide then pcall(function() SkuAdventureGuide:OnEnable() end) end
+	if SkuOptions then pcall(function() SkuOptions:OnEnable() end) end
 
 	SkuOptions:SkuKeyBindsUpdate()
 
@@ -840,28 +808,18 @@ function SkuOptions:UpdateOverviewText(aPageId)
 		end
 	end
 
-	local function tAddMember(aName, aClass, aLevel, aZone, aOnline, aIsDead)
-		tCount = tCount + 1
-		tTmpText = tTmpText..tCount.." "..aName..", "..(aClass or "")..", "..(aLevel or "")..", "..(tPartyRoles[aName] or "")..", "..(aZone or "")..", "
-			..(aOnline and L["online"] or L["offline"])..", "..(aIsDead and L["tot"] or L["lebt"]).."\r\n"
-	end
-
-	local tPlayerName = UnitName("player")
 	for x = 1, 40 do
-		local name, rank, subgroup, level, class, fileName, zone, online, isDead = GetRaidRosterInfo(x)
-		if name and subgroup == tPlayersSubgroup and name ~= tPlayerName then
-			tAddMember(name, class, level, zone, online, isDead)
-		end
-	end
-
-	-- GetRaidRosterInfo lists nobody in a plain group on WoW Forever (it only knows raids): then the party units fill the group.
-	if tCount == 1 and IsInGroup() and not IsInRaid() then
-		for q = 1, 4 do
-			local tUnit = "party"..q
-			if UnitExists(tUnit) then
-				local tMapID = C_Map.GetBestMapForUnit(tUnit)
-				local tMapInfo = tMapID and C_Map.GetMapInfo(tMapID)
-				tAddMember(UnitName(tUnit), UnitClass(tUnit), UnitLevel(tUnit), tMapInfo and tMapInfo.name, UnitIsConnected(tUnit), UnitIsDeadOrGhost(tUnit))
+		local name, rank, subgroup, level, class, fileName, zone, online, isDead, role, isML, combatRole = GetRaidRosterInfo(x)
+		if online then online = L["online"] else online = L["offline"] end
+		if isDead then isDead = L["tot"] else isDead = L["lebt"] end
+		
+		if name then
+			if subgroup == tPlayersSubgroup then
+				local tPlayerName = UnitName("player")
+				if name ~= tPlayerName then
+					tCount = tCount + 1
+					tTmpText = tTmpText..tCount.." "..name..", "..class..", "..level..", "..(tPartyRoles[name] or "")..", "..zone..", "..online..", "..isDead.."\r\n"
+				end
 			end
 		end
 	end
@@ -883,30 +841,19 @@ function SkuOptions:UpdateOverviewText(aPageId)
 
 	--general
 	local tGeneral = L["Allgemeines"]
-	-- Forever hides health and power from addons (secret values): such a line is left out
 	local function formatPercentage(current, max)
-		if Sku.IsSecret(current) or Sku.IsSecret(max) then return nil end
 		return (math.floor(current / max * 100)) .. "% (" .. current .. ")"
 	end
 	if UnitHealth("player") then
-		local tText = formatPercentage(UnitHealth("player"), UnitHealthMax("player"))
-		if tText then
-			tGeneral = tGeneral .. "\r\n" .. L["Gesundheit: "] .. tText
-		end
+		tGeneral = tGeneral .. "\r\n" .. L["Gesundheit: "] .. formatPercentage(UnitHealth("player"), UnitHealthMax("player"))
 	end
 	if UnitPower("player") then
 		local powerType, powerToken = UnitPowerType("player")
 		tPowerString = _G[powerToken]
-		local tText = formatPercentage(UnitPower("player"), UnitPowerMax("player"))
-		if tText then
-			tGeneral = tGeneral .. "\r\n" .. tPowerString .. ": " .. tText
-		end
+		tGeneral = tGeneral .. "\r\n" .. tPowerString .. ": " .. formatPercentage(UnitPower("player"), UnitPowerMax("player"))
 	end
 	if UnitName("playerpet") then
-		local tText = formatPercentage(UnitHealth("pet"), UnitHealthMax("pet"))
-		if tText then
-			tGeneral = tGeneral .. "\r\n" .. L["Pet"] .. " " .. L["Gesundheit: "] .. tText
-		end
+		tGeneral = tGeneral .. "\r\n" .. L["Pet"] .. " " .. L["Gesundheit: "] .. formatPercentage(UnitHealth("pet"), UnitHealthMax("pet"))
 	end
 
 	--pvp
@@ -985,11 +932,7 @@ function SkuOptions:UpdateOverviewText(aPageId)
 	tGeneral = tGeneral.."\r\n"..L["XP: "]..(math.floor(tPlayercurrXP / (tPlayernextXP / 100)))..L[" Prozent ("]..tPlayercurrXP..L[" von "]..tPlayernextXP..L[" für "]..(UnitLevel("player") + 1)..L[")\r\nRuhebonus: "]..tPlayerXPExhaustion
 
 	--gs
-	-- LibGearScore does not run on Forever (GetScore is missing there): no gear score line
-	local guid, gearScore
-	if SkuOptions.LGS and SkuOptions.LGS.GetScore then
-		guid, gearScore = SkuOptions.LGS:GetScore("player")
-	end
+	local guid, gearScore = SkuOptions.LGS:GetScore("player")
 	if gearScore and gearScore.Description then
 		tGeneral = tGeneral.."\r\n"..L["Gearscore: "]..gearScore.GearScore.." ("..gearScore.Description..L[", average item level "]..gearScore.AvgItemLevel..")"
 	end
@@ -1055,10 +998,10 @@ function SkuOptions:UpdateOverviewText(aPageId)
 	-- Tracking-Zauber (Kräutersuche / Mineraliensuche) als Buffs auflisten,
 	-- wenn aktiv. Diese Spells erscheinen normalerweise nicht in UnitBuff,
 	-- sind aber für Berufssucher faktisch dauerhaft aktive Effekte.
-	if GetNumTrackingTypes and GetTrackingInfo then
-		local tNumTracking = GetNumTrackingTypes()
+	if _G.GetNumTrackingTypes and _G.GetTrackingInfo then
+		local tNumTracking = _G.GetNumTrackingTypes()
 		for i = 1, tNumTracking do
-			local n, _, active = GetTrackingInfo(i)
+			local n, _, active = _G.GetTrackingInfo(i)
 			-- Auf neueren Builds liefert C_Minimap.GetTrackingInfo eine
 			-- Tabelle mit name/active als Felder.
 			local trackName, trackActive
@@ -1299,8 +1242,8 @@ function SkuOptions:UpdateOverviewText(aPageId)
 		if _G.SetGuildRosterShowOffline then _G.SetGuildRosterShowOffline(false) end
 		if _G.C_GuildInfo and type(_G.C_GuildInfo.GuildRoster) == "function" then
 			_G.C_GuildInfo.GuildRoster()
-		elseif type(GuildRoster) == "function" then
-			GuildRoster()
+		elseif type(_G.GuildRoster) == "function" then
+			_G.GuildRoster()
 		end
 	end)
 
@@ -1342,10 +1285,7 @@ function SkuOptions:UpdateOverviewText(aPageId)
 	--pet
 	if UnitName("playerpet") and SkuCore:PlayerIsHunter() then
 		local petSection = L["Pet"]
-		local tPetcurrXP, tPetnextXP
-		if GetPetExperience then
-			tPetcurrXP, tPetnextXP = GetPetExperience() --current XP total; XP total required for the next level
-		end
+		local tPetcurrXP, tPetnextXP = GetPetExperience() --current XP total; XP total required for the next level
 		if tPetcurrXP then
 			petSection = petSection .. "\r\n" .. L["Tier XP: "] .. tPetcurrXP .. L[" von "] .. tPetnextXP .. L[" für "] .. UnitLevel("playerpet") + 1
 		end
@@ -1361,7 +1301,7 @@ function SkuOptions:UpdateOverviewText(aPageId)
 			local tTotal, tSpent = GetPetTrainingPoints()
 			local tUnspent = (tTotal or 0) - (tSpent or 0)
 			petSection = petSection .. "\r\n" .. L["Unspent pet training points"]..": "..tUnspent
-		elseif UnitCharacterPoints and UnitCharacterPoints("pet") then
+		elseif UnitCharacterPoints("pet") then
 			petSection = petSection .. "\r\n" .. L["Unspent pet talent points"]..": "..UnitCharacterPoints("pet")
 		end
 
@@ -1380,16 +1320,15 @@ function SkuOptions:UpdateOverviewText(aPageId)
 		local name, texture, offset, numEntries, isGuild, offspecID = GetSpellTabInfo(x)
 		if numEntries > 0 then
 			for y = offset + 1, offset + numEntries do
-				local spellName, spellSubName, spellID = GetSpellBookItemName(y, BOOKTYPE_SPELL)
-				-- entries without a spell id (flyouts, future spells) cannot be asked for passive/known/cooldown
-				if spellName and spellID then
+				local spellName, spellSubName, spellID = GetSpellBookItemName(y, "BOOKTYPE_SPELL") --BOOKTYPE_PET
+				if spellName then
 					local tIsPassive = IsPassiveSpell(spellID)
 					local isKnown = IsSpellKnown(spellID, aIsPet)
 					if not tIsPassive and isKnown then
 						if not tFound[spellName] then
 							tFound[spellName] = true
 							local start, duration, enabled, modRate = GetSpellCooldown(spellID)
-							if not Sku.IsSecret(start) and not Sku.IsSecret(duration) and (start > 0 and duration > 1.5) then
+							if (start > 0 and duration > 1.5) then
 								tTmpText = tTmpText..spellName.." "..SkuEpochValueHelper(GetServerTime() - math.floor(start + duration - GetTime())).."\r\n"
 							end
 						end
@@ -1724,10 +1663,6 @@ function SkuOptions:CreateMainFrame()
 			SkuMob:OutputTargetHealth(true)
 		end
 
-		if SkuOptions:SkuKeyBindsMatchKey(a, "SKU_KEY_PETHEALTH") then
-			SkuCore:SpeakPetHealth()
-		end
-
 		local tTargetGUID = UnitGUID("target")
 		if tTargetGUID then
 			local tRaidtarget = GetRaidTargetIndex("target")
@@ -1921,26 +1856,59 @@ function SkuOptions:CreateMainFrame()
 		end
 	
 		if SkuOptions:SkuKeyBindsMatchKey(a, "SKU_KEY_ROLLNEED") then
-			SkuCore.LootRoll.Roll("need")
+			if SkuOptions.nextRollFrameNumber then
+				if _G["GroupLootFrame"..SkuOptions.nextRollFrameNumber] then
+					if _G["GroupLootFrame"..SkuOptions.nextRollFrameNumber]:IsVisible() then
+						_G["GroupLootFrame"..SkuOptions.nextRollFrameNumber].NeedButton:Click()
+						SkuOptions.Voice:OutputString(L["Need rolled"], true, true, 0.3, true)
+						C_Timer.NewTimer(0.5, function()
+							if _G["StaticPopup1"]:IsVisible() then
+								_G["StaticPopup1Button1"]:Click()
+							end
+						end)
+					end
+				end
+			end
 			return
 		end
 		if SkuOptions:SkuKeyBindsMatchKey(a, "SKU_KEY_ROLLGREED") then
-			SkuCore.LootRoll.Roll("greed")
+			if SkuOptions.nextRollFrameNumber then
+				if _G["GroupLootFrame"..SkuOptions.nextRollFrameNumber] then
+					if _G["GroupLootFrame"..SkuOptions.nextRollFrameNumber]:IsVisible() then
+						_G["GroupLootFrame"..SkuOptions.nextRollFrameNumber].GreedButton:Click()
+						SkuOptions.Voice:OutputString(L["Greed rolled"], true, true, 0.3, true)
+						C_Timer.NewTimer(0.5, function()
+							if _G["StaticPopup1"]:IsVisible() then
+								_G["StaticPopup1Button1"]:Click()
+							end
+						end)
+					end
+				end
+			end
 			return
 		end
 		if SkuOptions:SkuKeyBindsMatchKey(a, "SKU_KEY_ROLLPASS") then
-			SkuCore.LootRoll.Roll("pass")
+			if SkuOptions.nextRollFrameNumber then
+				if _G["GroupLootFrame"..SkuOptions.nextRollFrameNumber] then
+					if _G["GroupLootFrame"..SkuOptions.nextRollFrameNumber]:IsVisible() then
+						_G["GroupLootFrame"..SkuOptions.nextRollFrameNumber].PassButton:Click()
+						SkuOptions.Voice:OutputString(L["Pass rolled"], true, true, 0.3, true)
+					end
+				end
+			end
 			return
 		end
 		if SkuOptions:SkuKeyBindsMatchKey(a, "SKU_KEY_ROLLINFO") then
-			SkuCore.LootRoll.SpeakInfo()
+			local tItem
+			SkuOptions.nextRollFrameNumber, tItem = SkuOptions:GetCurrentRollItem()
+			if SkuOptions.nextRollFrameNumber then
+				SkuOptions.Voice:OutputStringBTtts(L["Roll on"].." "..tItem.name..", "..tItem.alFavoriteString..", "..tItem.quality..", "..tItem.bind..", "..tItem.type..", "..tItem.subtype, true, true, 0.3, true, nil, nil, 2)
+			end
 			return
 		end
 
 		if SkuOptions:SkuKeyBindsMatchKey(a, "SKU_KEY_QUESTSHARE") then
 			SkuOptions.TooltipReaderText = ""
-			-- an open roll belongs to this key: the item's tooltip and the equipped items to compare
-			if SkuCore.LootRoll.ReadTooltip() then return end
 
 			if GameTooltip:IsVisible() == true then
 				if TooltipLines_helper(GameTooltip:GetRegions()) ~= "asd" then
@@ -1956,6 +1924,36 @@ function SkuOptions:CreateMainFrame()
 					end
 				end
 			end
+			SkuOptions.nextRollFrameNumber, tItem = SkuOptions:GetCurrentRollItem()
+			if SkuOptions.nextRollFrameNumber then
+				if tItem.itemId then
+					SkuUtil:ResetScanningTooltip()
+					SkuScanningTooltip:SetHyperlink(tItem.itemId)--("linkString"
+					SkuScanningTooltip:Show()
+					if TooltipLines_helper(SkuScanningTooltip:GetRegions()) ~= "asd" then
+						if TooltipLines_helper(SkuScanningTooltip:GetRegions()) ~= "" then
+							local tText = SkuUtil:Unescape(TooltipLines_helper(SkuScanningTooltip:GetRegions()))
+							if tText then
+								if string.len(tText) > 0 then
+									SkuOptions.TooltipReaderText =  {tText}
+									local t = {}
+									local comparisnSections = SkuCore:getItemComparisnSections(tItem.itemId, t)
+									if comparisnSections then
+										for i, section in ipairs(comparisnSections) do
+											local sectionHeader = #comparisnSections > 1 and L["currently equipped"].." "..i.."\r\n" or L["currently equipped"].."\r\n"
+											table.insert(SkuOptions.TooltipReaderText, i + 1, sectionHeader .. section)
+										end
+									end
+
+									SkuOptions.TTS:Output(SkuOptions.TooltipReaderText, 1000)
+									SkuOptions.TTS:PreviousLine()
+								end
+							end
+						end
+					end
+					--SkuScanningTooltip:Hide()
+				end
+			end			
 			return
 		end
 
@@ -2568,8 +2566,6 @@ function SkuOptions:CreateMainFrame()
 									-- either being false is a silent no-op that leaves the
 									-- window -- and its server-side interaction -- open.
 									local tBtn = _G[tExclude[v]]
-									-- Forever's TaxiFrame has no TaxiCloseButton; its close button is the frame's .CloseButton
-									if not tBtn and _G[v].CloseButton then tBtn = _G[v].CloseButton end
 									dprint("menuClose click", v, "->", tostring(tExclude[v]),
 										"exists", tBtn and 1 or 0,
 										"enabled", ((tBtn and tBtn.IsEnabled and tBtn:IsEnabled()) and 1 or 0))
@@ -2601,20 +2597,6 @@ function SkuOptions:CreateMainFrame()
 				if AuctionFrame then
 					if (AuctionFrame:IsShown() ) then
 						_G["AuctionFrameCloseButton"]:Click()
-					end
-				end
-
-				-- Forever's own windows are not in SkuCore.interactFramesList; left open they
-				-- bring the menu straight back after Escape.
-				for _, tForeverFrameName in ipairs({"AuctionHouseFrame", "ProfessionsFrame", "SocialUIFrame"}) do
-					local tForeverFrame = _G[tForeverFrameName]
-					if tForeverFrame and tForeverFrame:IsShown() then
-						dprint("menuClose close", tForeverFrameName)
-						if tForeverFrame.CloseButton then
-							tForeverFrame.CloseButton:Click()
-						else
-							HideUIPanel(tForeverFrame)
-						end
 					end
 				end
 
@@ -2790,8 +2772,6 @@ function SkuOptions:CreateMainFrame()
 	if tKbds["SKU_KEY_COMBATMONOUTPUTNUMBERINCOMBAT"].key2 and tKbds["SKU_KEY_COMBATMONOUTPUTNUMBERINCOMBAT"].key2 ~= "" then SetOverrideBindingClick(tFrame, true, tKbds["SKU_KEY_COMBATMONOUTPUTNUMBERINCOMBAT"].key2, tFrame:GetName(), tKbds["SKU_KEY_COMBATMONOUTPUTNUMBERINCOMBAT"].key2) end
 	SetOverrideBindingClick(tFrame, true, tKbds["SKU_KEY_TARGETHEALTH"].key, tFrame:GetName(), tKbds["SKU_KEY_TARGETHEALTH"].key)
 	if tKbds["SKU_KEY_TARGETHEALTH"].key2 and tKbds["SKU_KEY_TARGETHEALTH"].key2 ~= "" then SetOverrideBindingClick(tFrame, true, tKbds["SKU_KEY_TARGETHEALTH"].key2, tFrame:GetName(), tKbds["SKU_KEY_TARGETHEALTH"].key2) end
-	SetOverrideBindingClick(tFrame, true, tKbds["SKU_KEY_PETHEALTH"].key, tFrame:GetName(), tKbds["SKU_KEY_PETHEALTH"].key)
-	if tKbds["SKU_KEY_PETHEALTH"].key2 and tKbds["SKU_KEY_PETHEALTH"].key2 ~= "" then SetOverrideBindingClick(tFrame, true, tKbds["SKU_KEY_PETHEALTH"].key2, tFrame:GetName(), tKbds["SKU_KEY_PETHEALTH"].key2) end
 	
 	SetOverrideBindingClick(tFrame, true, "SHIFT-UP", tFrame:GetName(), "SHIFT-UP")
 	SetOverrideBindingClick(tFrame, true, "SHIFT-DOWN", tFrame:GetName(), "SHIFT-DOWN")
@@ -2979,12 +2959,7 @@ function SkuOptions:StageClickMacros(aNode)
 		if aNode.applyMacrotext and SpellIsTargeting and SpellIsTargeting() then
 			tMacrotext = aNode.applyMacrotext
 		end
-		if aNode.secureClickFrame and tClickGateOk then
-			-- unnamed Blizzard button: secure "click" action with the frame object (no name lookup)
-			_G["SecureOnSkuOptionsMainOption1"]:SetAttribute("type","click")
-			_G["SecureOnSkuOptionsMainOption1"]:SetAttribute("clickbutton", aNode.secureClickFrame)
-			_G["SecureOnSkuOptionsMainOption1"]:SetAttribute("macrotext","")
-		elseif tMacrotext and tClickGateOk then
+		if tMacrotext and tClickGateOk then
 			--dprint("macrotext", tMacrotext)
 			_G["SecureOnSkuOptionsMainOption1"]:SetAttribute("type","macro")
 			_G["SecureOnSkuOptionsMainOption1"]:SetAttribute("macrotext", tMacrotext)
@@ -3510,12 +3485,6 @@ function SkuOptions:CreateMenuFrame()
 					local tIncomplete = false
 					local tOk, tText = pcall(function()
 						local i = tInfo.index
-						if tInfo.api == "prof" then
-							-- Forever: the text comes from the crafting API (SkuCore/professionsForever.lua)
-							local tProfText, tProfIncomplete = SkuCore:ProfessionRecipeText(i)
-							tIncomplete = tProfIncomplete
-							return tProfText
-						end
 						local tName, tNum, tGetReagent, tGetLink, tGetReagentLink
 						if tInfo.api == "craft" then
 							tName = _G.GetCraftInfo and _G.GetCraftInfo(i)
@@ -3904,12 +3873,7 @@ function SkuOptions:CreateMenuFrame()
 			_G["QuestFrameGoodbyeButton"]:GetScript("OnClick")(_G["QuestFrameGoodbyeButton"])
 		end
 		if _G["TaxiFrame"]:IsVisible() == true then
-			-- Forever's TaxiFrame has no TaxiCloseButton, only the template's .CloseButton
-			if _G["TaxiCloseButton"] then
-				_G["TaxiCloseButton"]:GetScript("OnClick")(_G["TaxiCloseButton"])
-			else
-				_G["TaxiFrame"].CloseButton:Click()
-			end
+			_G["TaxiCloseButton"]:GetScript("OnClick")(_G["TaxiCloseButton"])
 			--_G["TaxiFrame"]:Hide()
 		end
 		if _G["StaticPopup1"]:IsVisible() == true then
@@ -3938,7 +3902,7 @@ function SkuOptions:CreateMenuFrame()
 		SkuOptions.TTS:Output("", -1)
 		SkuOptions:StartStopBackgroundSound(false)
 		SkuOptions:HideVisualMenu()
-		if GetQuestLogFrame():IsVisible() == true then
+		if QuestLogFrame:IsVisible() == true then
 			ToggleQuestLog()
 		end
 	end)
@@ -4429,7 +4393,7 @@ function SkuOptions:OnInitialize()
 	SkuOptions:RegisterEvent("GUILD_ROSTER_UPDATE")
 	SkuOptions:RegisterEvent("START_LOOT_ROLL")
 	SkuOptions:RegisterEvent("CANCEL_LOOT_ROLL")
-	SkuOptions:RegisterEvent("CONFIRM_LOOT_ROLL")
+	SkuOptions:RegisterEvent("LOOT_SLOT_CHANGED")
 
 	SkuOptions:CreateControlFrame()
 	SkuOptions:CreateMainFrame()
@@ -4997,15 +4961,75 @@ end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
 
--- Group loot rolls: see SkuCore/lootRoll.lua. AceEvent hands the event name over first.
-function SkuOptions:START_LOOT_ROLL(aEvent, aRollID)
-	SkuCore.LootRoll.OnStart(aRollID)
+SkuOptions.nextRollFrameNumber = 0
+function SkuOptions:START_LOOT_ROLL(rollID, rollTime, lootHandle, a, b)
+	--print("START_LOOT_ROLL(rollID, rollTime, lootHandle, a, b", rollID, rollTime, lootHandle, a, b)
+	local tItem
+	SkuOptions.nextRollFrameNumber, tItem = SkuOptions:GetCurrentRollItem()
+	if SkuOptions.nextRollFrameNumber then
+		SkuOptions.Voice:OutputStringBTtts(L["Roll on"].." "..tItem.name..", "..tItem.alFavoriteString..", "..tItem.quality..", "..tItem.bind..", "..tItem.type..", "..tItem.subtype, true, true, 0.3, true, nil, nil, 2)
+	end
 end
-function SkuOptions:CANCEL_LOOT_ROLL(aEvent, aRollID)
-	SkuCore.LootRoll.OnCancel(aRollID)
+
+---------------------------------------------------------------------------------------------------------------------------------------
+function SkuOptions:CANCEL_LOOT_ROLL(rollID, a, b)
+	--print("CANCEL_LOOT_ROLL(rollID, a, b", rollID, a, b)
+	local tItem
+	SkuOptions.nextRollFrameNumber, tItem = SkuOptions:GetCurrentRollItem()
+	if SkuOptions.nextRollFrameNumber then
+		SkuOptions.Voice:OutputStringBTtts(L["Roll on"].." "..tItem.name..", "..tItem.alFavoriteString..", "..tItem.quality..", "..tItem.bind..", "..tItem.type..", "..tItem.subtype, true, true, 0.3, true, nil, nil, 2)
+	end
 end
-function SkuOptions:CONFIRM_LOOT_ROLL(aEvent, aRollID, aRollType)
-	SkuCore.LootRoll.OnConfirm(aRollID, aRollType)
+
+---------------------------------------------------------------------------------------------------------------------------------------
+function SkuOptions:LOOT_SLOT_CHANGED(lootSlot, a, b)
+	--print("OT_CHANGED(lootSlot, a, b", lootSlot, a, b)
+	local tItem
+	SkuOptions.nextRollFrameNumber, tItem = SkuOptions:GetCurrentRollItem()
+	if SkuOptions.nextRollFrameNumber then
+		print("SkuOptions.nextRollFrameNumber", SkuOptions.nextRollFrameNumber, tItem, tItem.name)
+		SkuOptions.Voice:OutputStringBTtts(L["Roll on"].." "..tItem.name..", "..tItem.alFavoriteString..", "..tItem.quality..", "..tItem.bind..", "..tItem.type..", "..tItem.subtype, true, true, 0.3, true, nil, nil, 2)
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------------------------
+function SkuOptions:GetCurrentRollItem()
+	--print("GetCurrentRollItem()")
+	local tLootFrameNumber = nil
+	local tLootItem = nil
+	for x = 1, 6 do
+		if _G["GroupLootFrame"..x] then
+			if _G["GroupLootFrame"..x]:IsVisible() then
+				tLootFrameNumber = x
+				local itemName, itemLink, itemQuality, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture, sellPrice, classID, subclassID, bindType, expacID, setID, isCraftingReagent = GetItemInfo(GetLootRollItemLink(_G["GroupLootFrame"..x].rollID))
+				local tAlFavoriteString = ""
+				local invType = C_Item.GetItemInventoryTypeByID(itemLink)
+				if SkuCore.AtlasLootIntegration and SkuCore.AtlasLootIntegration.favoriteSlots then
+					if invType and itemLink then
+						if SkuCore.AtlasLootIntegration.favoriteSlots[invType] and SkuCore.AtlasLootIntegration.favoriteSlots[invType][1] and #SkuOptions.db.char["SkuCore"].alIntegration.favorites[invType] > 0 then
+							for q = 1, #SkuOptions.db.char["SkuCore"].alIntegration.favorites[invType] do
+								if SkuOptions.db.char["SkuCore"].alIntegration.favorites[invType][q] == itemLink then
+									tAlFavoriteString = L["Prio"].." "..q.." "..L["in AtlasLoot favorites for"].." ".._G[SkuCore.AtlasLootIntegration.favoriteSlots[invType][1]]
+								end
+							end
+						end
+					end
+				end
+
+				tLootItem = {
+					name = _G["GroupLootFrame"..x.."Name"]:GetText(), 
+					quality = _G["ITEM_QUALITY"..itemQuality.."_DESC"], 
+					type = itemType, 
+					subtype = itemSubType, 
+					bind = SkuOptions.BindTypeStrings[bindType], 
+					itemId = GetLootRollItemLink(_G["GroupLootFrame"..x].rollID), 
+					rollId = _G["GroupLootFrame"..x].rollID, 
+					alFavoriteString = tAlFavoriteString
+				}
+			end
+		end
+	end
+	return tLootFrameNumber, tLootItem
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
@@ -5868,10 +5892,7 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 	for x = 1, #aGossipListTable do
 		local index = aGossipListTable[x]
 
-		-- lazyChilds: an entry with a submenu whose children are computed late, by the node's
-		-- BuildChildren - the first time the cursor lands on the entry, once (not on every open).
-		-- childs stays empty, so without this check the entry would count as a leaf.
-		if #aGossipListTable[index].childs == 0 and not aGossipListTable[index].lazyChilds then
+		if #aGossipListTable[index].childs == 0 then
 			--dprint(aTab, x, "ENTRIY: "..aGossipListTable[index].textFirstLine)
 			local tNewMenuEntry = SkuOptions:InjectMenuItems(aParentMenuTable, {aGossipListTable[index].textFirstLine}, SkuGenericMenuItem)
 			if aGossipListTable[index].noMenuNumbers then
@@ -5976,11 +5997,6 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 			-- and OnEnter never sees it.
 			if aGossipListTable[index].directClickButton then
 				tNewMenuEntry.directClickButton = aGossipListTable[index].directClickButton
-			end
-			-- secureClickFrame: the frame OBJECT of an unnamed Blizzard button, clicked by the
-			-- secure menu button with type="click" (see StageClickMacros).
-			if aGossipListTable[index].secureClickFrame then
-				tNewMenuEntry.secureClickFrame = aGossipListTable[index].secureClickFrame
 			end
 			-- [Rezept-Tooltip] skuRecipeInfo (api + Rezeptindex) auf den Knoten uebertragen,
 			-- damit Shift Runter den Rezept-Tooltip per API bauen kann. Ohne diese Kopie
@@ -6177,7 +6193,7 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 								end
 								return
 							end
-							if PickupContainerItem then pcall(PickupContainerItem, lBag, lSlot) end
+							if _G.PickupContainerItem then pcall(_G.PickupContainerItem, lBag, lSlot) end
 							if _G.C_Timer and _G.C_Timer.After then
 								_G.C_Timer.After(0.1, function()
 									pcall(function() SkuCore:CheckFrames() end)
@@ -6448,13 +6464,13 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 								pcall(_G.PickupInventoryItem, lSlotID)
 							end
 							local tPlaced = false
-							if GetContainerNumSlots and PickupContainerItem then
+							if _G.GetContainerNumSlots and _G.PickupContainerItem then
 								for bag = 0, NUM_BAG_SLOTS or 4 do
-									local nSlots = GetContainerNumSlots(bag) or 0
+									local nSlots = _G.GetContainerNumSlots(bag) or 0
 									for slot = 1, nSlots do
-										local tLink = GetContainerItemLink and GetContainerItemLink(bag, slot)
+										local tLink = _G.GetContainerItemLink and _G.GetContainerItemLink(bag, slot)
 										if not tLink then
-											pcall(PickupContainerItem, bag, slot)
+											pcall(_G.PickupContainerItem, bag, slot)
 											tPlaced = true
 											break
 										end
@@ -6493,7 +6509,7 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 						-- The plain UseContainerItem moves the item fine but does NOT refresh
 						-- our menu, so drive CheckFrames()/OnUpdate() after the bag settles
 						-- (that was the "item still showed in the bank list" symptom).
-						local tIsBankContainer = SkuCore:IsBankContainerId(lBag)
+						local tIsBankContainer = (lBag == -1 or lBag == -3 or (lBag >= 5 and lBag <= 11))
 						if tIsBankContainer then
 							tNewMenuEntry.OnRightAction = function()
 								-- Drive the SAME event-driven confirm the normal-bag "/use"
@@ -6507,7 +6523,7 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 								-- slot by bagSlot and force-announces it exactly once.
 								if _G.SkuCaptureSellState then pcall(_G.SkuCaptureSellState) end
 								if Sku then Sku.tBagAnnounceSuppress = GetTime() + 1.5 end
-								if UseContainerItem then pcall(UseContainerItem, lBag, lSlot) end
+								if _G.UseContainerItem then pcall(_G.UseContainerItem, lBag, lSlot) end
 							end
 						else
 							-- Real bags (0..4): right click = "use" (consume, equip, or
@@ -6647,12 +6663,12 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 							if aGossipListTable[index].bag ~= nil and aGossipListTable[index].slot ~= nil then
 								-- Bag/bank socket (container-API migration): SocketContainerItem(bag,
 								-- slot) directly, no rendered frame. Mirrors the old macrotext path.
-								if SocketContainerItem and not Sku.isEra then
+								if _G.SocketContainerItem and not Sku.isEra then
 									local tNewSubMenuEntrySocket = SkuOptions:InjectMenuItems(self, {L["Sockeln"]}, SkuGenericMenuItem)
 									local lBagS, lSlotS = aGossipListTable[index].bag, aGossipListTable[index].slot
 									tNewSubMenuEntrySocket.OnAction = function()
 										pcall(function() SkuCore.Socketing:SuppressMinimapMapPingBriefly() end)
-										pcall(SocketContainerItem, lBagS, lSlotS)
+										pcall(_G.SocketContainerItem, lBagS, lSlotS)
 										pcall(function() SkuCore:CheckFrames() end)
 										if _G.C_Timer and _G.C_Timer.After then
 											_G.C_Timer.After(0.35, function()
@@ -6667,7 +6683,7 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 									-- Sockeln (Bag-Item) — exakt wie in der WotLK-Vorlage:
 									-- nur ein macrotext, der SocketContainerItem aufruft und
 									-- danach das Sku-Menü neu aufbaut. Kein eigener Step-Back.
-									if SocketContainerItem and not Sku.isEra then
+									if _G.SocketContainerItem and not Sku.isEra then
 										local tNewSubMenuEntrySocket = SkuOptions:InjectMenuItems(self, {L["Sockeln"]}, SkuGenericMenuItem)
 										-- Bag-Item-Sockeln: bewährter Macrotext-Pfad von
 										-- gestern (direkter SocketContainerItem-Aufruf,
@@ -6678,7 +6694,7 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 										-- navigiert. KEIN Wrapper, KEINE Suppression — das
 										-- hatte gestern einwandfrei funktioniert (kein
 										-- MapPing, Edelsteine setzbar).
-										tNewSubMenuEntrySocket.macrotext = "/script SkuCore.Socketing:SuppressMinimapMapPingBriefly() C_Container.SocketContainerItem(".._G[aGossipListTable[index].containerFrameName]:GetBag()..", ".._G[aGossipListTable[index].containerFrameName]:GetID()..") SkuCore:CheckFrames()  C_Timer.After(0.35, function() SkuOptions.currentMenuPosition:OnUpdate() SkuCore.Socketing:OpenSocketingMenuFollowUp() end)"
+										tNewSubMenuEntrySocket.macrotext = "/script SkuCore.Socketing:SuppressMinimapMapPingBriefly() SocketContainerItem(".._G[aGossipListTable[index].containerFrameName]:GetBag()..", ".._G[aGossipListTable[index].containerFrameName]:GetID()..") SkuCore:CheckFrames()  C_Timer.After(0.35, function() SkuOptions.currentMenuPosition:OnUpdate() SkuCore.Socketing:OpenSocketingMenuFollowUp() end)"
 									end
 								else
 									local tContainerSlotIDs = {
@@ -6731,6 +6747,14 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 									end
 								end
 							end							
+
+							if SkuCore.AuctionHouseOpen == true and aGossipListTable[index].obj then
+								if aGossipListTable[index].obj:GetParent() then
+									if string.find(aGossipListTable[index].obj:GetName() or "", "ContainerFrame") or string.find(aGossipListTable[index].obj:GetParent():GetName() or "", "ContainerFrame") then
+										SkuCore:AuctionHouseBuildItemSellMenu(tNewMenuEntry, aGossipListTable[index])
+									end
+								end
+							end
 
 							-- Container-API migration: migrated bag/bank items carry no rendered
 							-- button, so `.obj` is nil -- read the item id from the entry's own
@@ -6797,7 +6821,7 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 											if tHasBagSlot then
 												-- Container-API destroy: pick the item to the cursor and
 												-- delete it (mirrors the old OnDragStart+DeleteCursorItem).
-												if PickupContainerItem then pcall(PickupContainerItem, aGossipListTable[index].bag, aGossipListTable[index].slot) end
+												if _G.PickupContainerItem then pcall(_G.PickupContainerItem, aGossipListTable[index].bag, aGossipListTable[index].slot) end
 												DeleteCursorItem()
 											elseif aGossipListTable[index].obj and aGossipListTable[index].obj.GetScript then
 												aGossipListTable[index].obj:GetScript("OnDragStart")(aGossipListTable[index].obj, "LeftButton")
@@ -6949,30 +6973,9 @@ local function SkuIterateGossipList(aGossipListTable, aParentMenuTable, aTab)
 				tNewMenuEntry.skuIdentity = aGossipListTable[index].skuIdentity
 			end
 
-			-- A recipe with a submenu (Forever: create / create all) carries its recipe info too,
-			-- so Shift-Down can build the recipe text (see the leaf branch above).
-			if aGossipListTable[index].skuRecipeInfo then
-				tNewMenuEntry.skuRecipeInfo = aGossipListTable[index].skuRecipeInfo
-			end
-
 			tNewMenuEntry.BuildChildren = function(self)
 				self.children = {}
-				local tChilds = aGossipListTable[index].childs
-				if aGossipListTable[index].lazyChilds then
-					tChilds = aGossipListTable[index].lazyChilds() or tChilds
-				end
-				SkuIterateGossipList(tChilds, self, aTab.."  ")
-			end
-
-			-- Forever: an entry with a submenu AND its own action (click + func). ENTER runs the
-			-- action, the RIGHT arrow opens the submenu, as on a bag item (isClickItem ->
-			-- OnLeftAction). Other clients keep ENTER opening the submenu.
-			if Sku.isForever and aGossipListTable[index].click == true and aGossipListTable[index].func then
-				tNewMenuEntry.isClickItem = true
-				tNewMenuEntry.OnLeftAction = function()
-					xpcall(aGossipListTable[index].func, geterrorhandler(), aGossipListTable[index].obj, "LeftButton")
-					SkuCore:RefreshWindowMenuQuietly()
-				end
+				SkuIterateGossipList(aGossipListTable[index].childs, self, aTab.."  ")
 			end
 		end
 
@@ -8463,15 +8466,9 @@ function SkuOptions:ShowVisualMenu()
 			SkuOptions.SkuOptionsVisualMenuContainer.tree:EnableButtonTooltips(false)
 			SkuOptions.SkuOptionsVisualMenuContainer.tree:SetWidth(600)
 			SkuOptions.SkuOptionsVisualMenuContainer.tree:SetLayout("Fill")
-			-- value = the clicked row's path (TreeGroup uniquevalue: values joined by "\001"); the
-			-- row's menu action is looked up by that path (see AddItem below)
-			SkuOptions.SkuOptionsVisualMenuContainer.tree:SetCallback("OnClick", function(self, event, value)
-				local tAction = SkuOptions.visualMenuActions and SkuOptions.visualMenuActions[value]
-				if not tAction then
-					dprint("visual menu: no action for the clicked row", tostring(value))
-					return
-				end
-				tAction()
+			SkuOptions.SkuOptionsVisualMenuContainer.tree:SetCallback("OnClick", function(self, event, value, unknownbool, skuFFunction, b) 
+				--dprint(self, event, value, unknownbool, skuFFunction, b)
+				skuFFunction()
 				SkuOptions:ShowVisualMenu()
 				local tTable = SkuOptions.currentMenuPosition
 				local tBread = SkuOptions.currentMenuPosition.name
@@ -8503,37 +8500,45 @@ function SkuOptions:ShowVisualMenu()
 			return tNumber
 		end
 
-		-- aPath: the row's TreeGroup uniquevalue, the key its action is stored under
-		local function AddItem(aTable, aResult, aPath)
+		local function AddItem(aTable, aResult, aPad)
 			for i, v in pairs(aTable) do
-				local tPath = aPath and (aPath .. "\001" .. v.name) or v.name
-				SkuOptions.visualMenuActions[tPath] = function()
-					v:BuildChildren()
-					SkuOptions.currentMenuPosition = v
-					SkuOptions.currentMenuPosition:OnSelect()
-					SkuOptions:VocalizeCurrentMenuName()
-				end
-				if NumberOfChildren(v.children) > 0 then
-					local tChilds = {}
-					AddItem(v.children, tChilds, tPath)
-					table.insert(aResult, {
-						value = v.name,
-						text = v.name,
-						children = tChilds,
-					})
-				else
-					table.insert(aResult, {
-						value = v.name,
-						text = v.name,
-					})
-				end
+				--dprint(i, v)
+				--if i < 20 then
+					if NumberOfChildren(v.children) > 0 then
+						local tChilds = {}
+						AddItem(v.children, tChilds, aPad.."  ")
+						table.insert(aResult, {
+							skuFunction = function()
+								--dprint("vname", v.name)
+								v:BuildChildren()
+								SkuOptions.currentMenuPosition = v
+								SkuOptions.currentMenuPosition:OnSelect()
+								SkuOptions:VocalizeCurrentMenuName()
+							end,
+							value = v.name,
+							text = v.name,
+							children = tChilds,
+						})
+					else
+						table.insert(aResult, {
+							skuFunction = function()
+								--dprint("vname", v.name)
+								v:BuildChildren()
+								SkuOptions.currentMenuPosition = v
+								SkuOptions.currentMenuPosition:OnSelect()
+								SkuOptions:VocalizeCurrentMenuName()
+							end,
+							value = v.name,
+							text = v.name,
+						})
+					end
+				--end
 			end
 			return aResult
 		end
 
 		local treeData = {}
-		SkuOptions.visualMenuActions = {}
-		AddItem(SkuOptions.Menu, treeData, nil)
+		AddItem(SkuOptions.Menu, treeData, "")
 		SkuOptions.SkuOptionsVisualMenuContainer.tree:SetTree(treeData)
 
 		SkuOptions.SkuOptionsVisualMenuContainer:Show()

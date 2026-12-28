@@ -2,10 +2,6 @@
 local L = Sku.L
 local _G = _G
 
--- File-level state that used to leak into _G through a missing "local".
-local GTT_CreatureInspect, GTT_CreatureInspectHooked, GetElTime, buildennames, comparenames,
-	getlocdata, getlocdataEN, tcount
-
 ---------------------------------------------------------------------------------------------------------------------------------------
 -- bit shifts for 64 bit; lua don't has them; why? :D
 ---------------------------------------------------------------------------------------------------------------------------------------
@@ -1511,7 +1507,7 @@ function SkuSwitchDataToLK()
 	end			
 end
 
---/script Sku.DevTools.getlocdata()
+--/script getlocdata()
 local tServerQuery
 local tCurrentQueryCount = 0
 --SkuOptions.db.profile["SkuNav"].tNames = {["deDE"] = {},["enUS"] = {},}
@@ -1631,7 +1627,7 @@ local tCurrentQueryCount = 0
 --SkuOptions.db.profile["SkuNav"].tNames = {["deDE"] = {},["enUS"] = {},}
 tcount = 0
 local toutp = 50
---/script Sku.DevTools.getlocdataEN()
+--/script getlocdataEN()
 local tServerQuery = false
 function getlocdataEN()
 	for i, v in pairs(SkuDB.WotLK.itemDataTBC) do
@@ -1683,7 +1679,7 @@ function getlocdataEN()
 	--print("fin")
 end
 
---/script Sku.DevTools.buildennames()
+--/script buildennames()
 function buildennames()
 	--SkuOptions.db.profile["SkuNav"].tNames = {["deDE"] = {},["enUS"] = {},} 
 	for i, v in pairs(SkuDB.itemDataTBC) do
@@ -1693,10 +1689,6 @@ function buildennames()
 	end
 	print("don")
 end
-
--- Developer data tools above are file-local; they are run by hand, through this table.
-Sku.DevTools = Sku.DevTools or {}
-Sku.DevTools.getlocdata, Sku.DevTools.getlocdataEN, Sku.DevTools.buildennames = getlocdata, getlocdataEN, buildennames
 
 function comparenames()
 	GameTooltip_SetDefaultAnchor(GameTooltip, UIParent) 

@@ -49,9 +49,7 @@ function SkuDispatcher:UnregisterEventCallback(aEventName, aCallbackFunc)
 
 	-- no callbacks left > unregister event
 	if string.sub(aEventName, 1, 4) ~= "SKU_" then
-		if Sku.IsEventValid(aEventName) then
-			SkuDispatcher:UnregisterEvent(aEventName)
-		end
+		SkuDispatcher:UnregisterEvent(aEventName)
 	end
 	SkuDispatcher[aEventName] = nil
 	SkuDispatcher.Registered[aEventName] = nil
@@ -89,9 +87,7 @@ function SkuDispatcher:RegisterEventCallback(aEventName, aCallbackFunc, aOnlyOne
 		}
 
 		if string.sub(aEventName, 1, 4) ~= "SKU_" then
-			if Sku.IsEventValid(aEventName) then
-				SkuDispatcher:RegisterEvent(aEventName)
-			end
+			SkuDispatcher:RegisterEvent(aEventName)
 		end
 	end
 

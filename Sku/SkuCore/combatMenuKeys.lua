@@ -44,9 +44,9 @@ end
 -- the physical key the user assigned and bind it as a secure override click whose "button"
 -- string is the logical action -- so BOTH the secure snippet AND the insecure menu handler
 -- keep seeing the same action name no matter which key drives it. Rebinding a key never
--- changes behaviour, only which key triggers it. The close key (SKU_KEY_COMBATMENU_CLOSE,
--- default ESCAPE) is not in this list: it is bound only while a combat menu is open (see
--- _escopen in tEnsureKeyFrame), so with no menu Escape keeps its game function.
+-- changes behaviour, only which key triggers it. ESCAPE (default) closes the combat menu;
+-- while bound (whole combat) it loses its normal game function -- an accepted cost of the
+-- dedicated-combat-keys model.
 -- The two CLICK keys are intentionally NOT in this list -- they are bound separately in
 -- CombatMenuKeysBindNow, and to different targets: the left key (SKU_KEY_MENULEFTCLICK) is
 -- routed here as the logical action "ENTER" (its actions are insecure), the right key
@@ -60,6 +60,7 @@ local NAV_BINDS = {
    { const = "SKU_KEY_COMBATMENU_BACK",  action = "BACKSPACE" },
    { const = "SKU_KEY_COMBATMENU_HOME",  action = "HOME" },
    { const = "SKU_KEY_COMBATMENU_END",   action = "END" },
+   { const = "SKU_KEY_COMBATMENU_CLOSE", action = "ESCAPE" },
 }
 
 -- READING keys (tooltip / reading-frame line navigation). Not user-configurable -- they are
@@ -188,80 +189,6 @@ local function tEnsureKeyFrame()
    end)
    b:SetFrameRef("use", u)
 
-   -- The close key (SKU_KEY_COMBATMENU_CLOSE, default ESCAPE) is bound ONLY while a combat menu
-   -- is open, so with no menu Escape stays the game's own key (stop casting, close windows,
-   -- clear the target, game menu). Bound for the whole combat it was eaten by this button even
-   -- with nothing open, and the target could not be cleared until combat ended. Insecure code
-   -- cannot change bindings in combat, so the snippet does it on its own frame: "mopen" is the
-   -- secure-side open state, esck1/esck2 the staged keys (CombatMenuKeysBindNow). Opening
-   -- signals are the keys that pass through here (B, C, the open-menu key, HOME, the nav keys);
-   -- a menu opened by some other insecure path is covered by the first nav key. A menu closed
-   -- without Escape (a window closing) leaves the key bound until the next Escape, which closes
-   -- nothing and unbinds it: one Escape lost at worst, as before for every Escape.
-   b:SetAttribute("_escopen", [=[
-      if (self:GetAttribute("mopen") or 0) == 1 then return end
-      self:SetAttribute("mopen", 1)
-      local k1 = self:GetAttribute("esck1") or ""
-      local k2 = self:GetAttribute("esck2") or ""
-      if k1 ~= "" then self:SetBindingClick(true, k1, self, "ESCAPE") end
-      if k2 ~= "" then self:SetBindingClick(true, k2, self, "ESCAPE") end
-   ]=])
-   b:SetAttribute("_escclose", [=[
-      self:SetAttribute("mopen", 0)
-      local k1 = self:GetAttribute("esck1") or ""
-      local k2 = self:GetAttribute("esck2") or ""
-      if k1 ~= "" then self:ClearBinding(k1) end
-      if k2 ~= "" then self:ClearBinding(k2) end
-   ]=])
-
-   -- C (character key): enter the FULL character-tree mirror. Seed the walker at the first
-   -- top-level node (the level text) so it lands exactly where opening the pane lands out of
-   -- combat; from there Down/Up/Right/Left walk the whole tree. Arm that node's /use (empty for
-   -- the text). The insecure side lands the menu on the same node. See the ma==3 walker in
-   -- _onclick + Build_CharacterFrame. Run by _onclick (CSYNC) and by SkuCombatCharOpen's wrap.
-   b:SetAttribute("_csyncstate", [=[
-      local cstart = self:GetAttribute("cstart") or 0
-      self:SetAttribute("ma", 3)
-      self:SetAttribute("ccur", cstart)
-      self:SetAttribute("manchor", 0)
-      local m = self:GetAttribute("cm" .. cstart) or ""
-      local u = self:GetFrameRef("use")
-      if u then u:SetAttribute("macrotext", m) end
-      self:SetAttribute("mlog", "C sync -> char tree start=" .. cstart .. " m=" .. m)
-      self:RunAttribute("_escopen")
-   ]=])
-
-   -- Opening the character pane in combat. Blizzard's panel manager refuses insecure callers in
-   -- combat (CheckProtectedFunctionsAllowed: InCombatLockdown() and not issecure()), and a
-   -- direct CharacterFrame:Show() runs the pane's OnShow as Sku code, which on Forever compares
-   -- secret health values and taints the player frame bars. A secure "click" action on the
-   -- character micro button runs ToggleCharacter in secure execution, as the game's own C key
-   -- does. Only where that button has an OnClick (Forever's mixin); Anniversary's micro button
-   -- acts on OnMouseDown, so there C keeps the CSYNC route with the direct Show (no secret
-   -- values on that client). The wrap runs the mirror sync first; it skips the click while
-   -- the pane is already open, because the click toggles. The restricted environment cannot
-   -- read an unprotected frame's state in combat, so "charshown" is staged at combat start
-   -- (CombatMenuKeysBindNow) and set here when the click opens the pane; Sku never hides
-   -- the pane in combat (CheckFrames skips it instead).
-   local tMicro = _G["CharacterMicroButton"]
-   if tMicro and tMicro:GetScript("OnClick") then
-      local o = CreateFrame("Button", "SkuCombatCharOpen", UIParent, "SecureActionButtonTemplate")
-      o:RegisterForClicks("AnyDown")
-      -- only the down click arrives; without this SecureActionButton_OnClick waits for the up
-      -- click when the CVar ActionButtonUseKeyDown is 0
-      o:SetAttribute("useOnKeyDown", true)
-      o:SetAttribute("type", "click")
-      o:SetAttribute("clickbutton", tMicro)
-      b:WrapScript(o, "OnClick", [=[
-         local c = (owner:GetAttribute("mc") or 0) + 1
-         owner:SetAttribute("mc", c)
-         owner:SetAttribute("kroute", c .. "|CSYNC")
-         owner:RunAttribute("_csyncstate")
-         if owner:GetAttribute("charshown") == 1 then return false end
-         owner:SetAttribute("charshown", 1)
-      ]=])
-   end
-
    -- MIRROR snippet -- tracks the bags menu in lockstep (Part A capture in LocalMenu.lua ->
    -- SkuCore.combatBagTree, pre-staged as vc / v<v>_c / v<v>_s<i>) AND holds the in-combat
    -- TRADE state:
@@ -291,22 +218,6 @@ local function tEnsureKeyFrame()
       local ma = self:GetAttribute("ma") or 0
       local anchor = self:GetAttribute("manchor") or 0
       local TRADE = "/click TradeFrameTradeButton"
-
-      -- Escape binding follows the open state (see _escopen). The click and reading keys
-      -- also work with no menu open (reading = the overview), so they are no open signal.
-      if key == "ESCAPE" then
-         self:RunAttribute("_escclose")
-      elseif key ~= "ENTER" and key ~= "RCLICK" and key ~= "SHIFT-UP" and key ~= "SHIFT-DOWN"
-         and key ~= "CTRL-SHIFT-UP" and key ~= "CTRL-SHIFT-DOWN" then
-         self:RunAttribute("_escopen")
-      end
-
-      if key == "OPEN" then
-         -- the open-menu key: route only, the menu handler opens the menu headlessly. The
-         -- mirror is left as it is, exactly as when this key went straight to the menu.
-         self:SetAttribute("kroute", c .. "|OPEN")
-         return
-      end
 
       local routeKey = key
       if key == "SYNC" then
@@ -369,7 +280,18 @@ local function tEnsureKeyFrame()
       end
 
       if key == "CSYNC" then
-         self:RunAttribute("_csyncstate")
+         -- C (character key): enter the FULL character-tree mirror. Seed the walker at the
+         -- first top-level node (the level text) so it lands exactly where opening the pane
+         -- lands out of combat; from there Down/Up/Right/Left walk the whole tree. Arm that
+         -- node's /use (empty for the text). The insecure side opens the char pane and lands
+         -- the menu on the same node. See the ma==3 walker below + Build_CharacterFrame.
+         local cstart = self:GetAttribute("cstart") or 0
+         self:SetAttribute("ma", 3)
+         self:SetAttribute("ccur", cstart)
+         self:SetAttribute("manchor", 0)
+         local m = self:GetAttribute("cm" .. cstart) or ""
+         if u then u:SetAttribute("macrotext", m) end
+         self:SetAttribute("mlog", "C sync -> char tree start=" .. cstart .. " m=" .. m)
          return
       end
 
@@ -594,24 +516,23 @@ local function tEnsureKeyFrame()
             -- builds on a 0.01 timer, so the deep SlashFunc + descend runs slightly deferred;
             -- the endpoint (slot 1) is fixed, so lockstep holds regardless of exact timing.
             --
-            -- Opening the char pane in combat: ToggleCharacter/ShowUIPanel refuse insecure callers
-            -- in combat (CheckProtectedFunctionsAllowed). The pane must be shown because
-            -- IterateChildren is visibility-gated (Core.lua ~3218): a hidden frame yields NO slots.
-            -- Where SkuCombatCharOpen exists (Forever), its secure click on the character micro
-            -- button opens the pane right after this route, as the game's C key does
-            -- (tEnsureKeyFrame). Elsewhere a DIRECT CharacterFrame:Show() opens it (not
-            -- panel-managed, CharacterFrame isn't protected; its OnShow then runs as Sku code,
-            -- harmless only without secret values). combatCharForceOpen is a fallback so
-            -- CheckFrames still treats it as open even if the open is ever refused; cleared on
-            -- SYNC/ANCHOR/ESC/combat-end so no phantom char window shadows the bags/trade views.
+            -- Opening the char pane in combat: ToggleCharacter/ShowUIPanel is UIPanel-managed
+            -- and SILENTLY DEFERS in combat (never shows -- verified: CheckFrames only ever saw
+            -- bags, so C landed on whatever else was open). A DIRECT CharacterFrame:Show() is
+            -- NOT panel-managed and works in combat (CharacterFrame isn't a protected frame) --
+            -- this is exactly what the login PrimeCombatMirrors uses to read the slots. It makes
+            -- the slot buttons visible, which matters because IterateChildren is visibility-gated
+            -- (Core.lua ~3218): a hidden frame yields NO slots. The user is blind, so the
+            -- unmanaged on-screen placement is irrelevant. combatCharForceOpen is a belt-and-
+            -- suspenders fallback so CheckFrames still treats it as open even if the Show is ever
+            -- refused; cleared on SYNC/ANCHOR/ESC/combat-end so no phantom char window shadows
+            -- the bags/trade views.
             SkuOptions.combatMenuActive = true
             if Sku then Sku.combatCharForceOpen = true end
-            if not _G["SkuCombatCharOpen"] then
-               pcall(function()
-                  local tCf = _G["CharacterFrame"]
-                  if tCf and not tCf:IsShown() then tCf:Show() end
-               end)
-            end
+            pcall(function()
+               local tCf = _G["CharacterFrame"]
+               if tCf and not tCf:IsShown() then tCf:Show() end
+            end)
             if SkuClearBagPostAction then pcall(SkuClearBagPostAction) end
             tResetMenuToRoot()
             pcall(function() SkuCore:CheckFrames() end)
@@ -659,18 +580,6 @@ local function tEnsureKeyFrame()
                pcall(tTarget:GetScript("OnClick"), tTarget, key)
             end
             if SkuLogCombat then SkuLogCombat("secureKeys", "read " .. key .. " -> " .. (tCombatMenuActive() and "menu tooltip" or "overview")) end
-            return
-         end
-         if key == "OPEN" then
-            -- The open-menu key, bound here in combat only so the snippet sees the menu open
-            -- and binds Escape (_escopen). Same call its own binding makes out of combat.
-            local tMain = _G["OnSkuOptionsMain"]
-            local tKey = tKeyBindKeys("SKU_KEY_OPENMENU")
-            local tOk, tErr = true, nil
-            if tMain and tMain:GetScript("OnClick") then
-               tOk, tErr = pcall(tMain:GetScript("OnClick"), tMain, tKey)
-            end
-            if SkuLogCombat then SkuLogCombat("secureKeys", "OPEN -> menu open key " .. tKey .. (tOk and "" or (" FAILED " .. tostring(tErr)))) end
             return
          end
          if not tCombatMenuActive() then return end        -- no menu logically open -> ignore
@@ -734,26 +643,6 @@ function SkuCore:CombatMenuKeysBindNow()
       if k1 ~= "" then pcall(SetOverrideBindingClick, tKeyOwner, true, k1, "SkuCombatMenuKey", b.action) end
       if k2 ~= "" then pcall(SetOverrideBindingClick, tKeyOwner, true, k2, "SkuCombatMenuKey", b.action) end
    end
-   -- CLOSE KEY -- staged, not bound: the snippet binds it on its own frame while a menu is open
-   -- (_escopen / _escclose in tEnsureKeyFrame). A menu handed off into combat open (the
-   -- visual menu was open at combat start) gets it bound right away. The frame's own
-   -- overrides from the last combat are cleared first.
-   local tH = _G["SkuCombatMenuKey"]
-   if tH then
-      local tEsc1, tEsc2 = tKeyBindKeys("SKU_KEY_COMBATMENU_CLOSE")
-      pcall(ClearOverrideBindings, tH)
-      pcall(function()
-         tH:SetAttribute("esck1", tEsc1)
-         tH:SetAttribute("esck2", tEsc2)
-         tH:SetAttribute("mopen", 0)
-         if SkuOptions:IsMenuOpen() == true then SecureHandlerExecute(tH, [[ self:RunAttribute("_escopen") ]]) end
-      end)
-   end
-   -- OPEN-MENU KEY -- routed through the receiver in combat so the snippet sees the menu open
-   -- (OPEN branch); the route then makes the same call the key's own binding makes.
-   local tOpen1, tOpen2 = tKeyBindKeys("SKU_KEY_OPENMENU")
-   if tOpen1 ~= "" then pcall(SetOverrideBindingClick, tKeyOwner, true, tOpen1, "SkuCombatMenuKey", "OPEN") end
-   if tOpen2 ~= "" then pcall(SetOverrideBindingClick, tKeyOwner, true, tOpen2, "SkuCombatMenuKey", "OPEN") end
    -- CLICK KEYS -- the same two the menu uses out of combat, kept SEMANTICALLY SPLIT here.
    -- Before, the separate SKU_KEY_COMBATMENU_USE bind (which defaulted to ENTER, the left
    -- key) AND SKU_KEY_MENURIGHTCLICK were BOTH bound to SkuCombatUse, so the two keys were
@@ -819,14 +708,10 @@ function SkuCore:CombatMenuKeysBindNow()
    -- returns nil and CSYNC was NEVER bound (verified in the combat trace: CSYNC absent, and
    -- ENTER on an equipped item fired a STALE bag macro like "/use 0 3" instead of "/use <slotID>").
    -- Bind the real command TOGGLECHARACTER0. (data.lua: TOGGLECHARACTER1..4 are the other tabs.)
-   -- Where the secure pane opener exists (tEnsureKeyFrame), C clicks it; its wrap runs the
-   -- same CSYNC sync and route.
    local function tBindCharKey(aBinding)
       local k1, k2 = GetBindingKey(aBinding)
-      local tButton, tClick = "SkuCombatMenuKey", "CSYNC"
-      if _G["SkuCombatCharOpen"] then tButton, tClick = "SkuCombatCharOpen", "LeftButton" end
-      if k1 then pcall(SetOverrideBindingClick, tKeyOwner, true, k1, tButton, tClick) end
-      if k2 then pcall(SetOverrideBindingClick, tKeyOwner, true, k2, tButton, tClick) end
+      if k1 then pcall(SetOverrideBindingClick, tKeyOwner, true, k1, "SkuCombatMenuKey", "CSYNC") end
+      if k2 then pcall(SetOverrideBindingClick, tKeyOwner, true, k2, "SkuCombatMenuKey", "CSYNC") end
    end
    tBindCharKey("TOGGLECHARACTER0")
 
@@ -837,6 +722,7 @@ function SkuCore:CombatMenuKeysBindNow()
    -- (SetAttribute on a secure frame is allowed while InCombatLockdown() is still false --
    -- verified). Reset the mirror to neutral; B re-syncs bags / HOME arms the trade anchor. If
    -- the tree wasn't captured yet (bags never opened), vc=0 and bag nav is inert until opened.
+   local tH = _G["SkuCombatMenuKey"]
    local tTree = SkuCore and SkuCore.combatBagTree
    local tVC, tItems = 0, 0
    if tH then
@@ -887,8 +773,6 @@ function SkuCore:CombatMenuKeysBindNow()
          tH:SetAttribute("ccnt", tCC)
          tH:SetAttribute("cstart", (SkuCore and SkuCore.combatCharStart) or 0)
          tH:SetAttribute("ccur", 0)
-         -- whether the pane is open, for SkuCombatCharOpen's toggle guard (see tEnsureKeyFrame)
-         tH:SetAttribute("charshown", (_G["CharacterFrame"] and _G["CharacterFrame"]:IsShown()) and 1 or 0)
       end)
    end
 
@@ -902,24 +786,17 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------------
 function SkuCore:CombatMenuKeysClear()
    if tKeyOwner then pcall(ClearOverrideBindings, tKeyOwner) end
-   -- the close key the snippet bound on its own frame (_escopen), if a menu was still open
-   local tH = _G["SkuCombatMenuKey"]
-   if tH then
-      pcall(ClearOverrideBindings, tH)
-      pcall(function() tH:SetAttribute("mopen", 0) end)
-   end
    Sku.combatSecureKeysBound = false
    if Sku then Sku.combatCharForceOpen = false end   -- out of combat: no phantom char window
-   -- If the combat char mirror left CharacterFrame open, hide it so the out-of-combat state is
-   -- clean (the normal C key toggles it again as usual). HideUIPanel, not :Hide(): the panel
-   -- manager runs the frame's OnHide as Blizzard code (see SkuCore:PrimeCombatMirrors).
+   -- If the combat char mirror left CharacterFrame open via our direct :Show(), hide it so
+   -- the out-of-combat state is clean (the normal C key toggles it again as usual).
    -- _suppressGenericFrameHooks: this Hide is cleanup, not the user closing a window. The
    -- interactFramesList Hide hook would otherwise run GENERIC_OnClose -> CheckFrames, whose
    -- 0.01s body sees "no window open" and CloseMenu()s the visual menu that
    -- SkuCore:PLAYER_REGEN_ENABLED restores right after this call (same lever as
    -- PrimeCombatMirrors; always cleared, even if the Hide errors).
    SkuCore._suppressGenericFrameHooks = true
-   pcall(function() local f = _G["CharacterFrame"]; if f and f:IsShown() then HideUIPanel(f) end end)
+   pcall(function() local f = _G["CharacterFrame"]; if f and f:IsShown() then f:Hide() end end)
    SkuCore._suppressGenericFrameHooks = false
    if SkuLogCombat then SkuLogCombat("secureKeys", "cleared nav keys at combat end") end
 end

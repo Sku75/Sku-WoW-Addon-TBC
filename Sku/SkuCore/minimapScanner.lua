@@ -1,13 +1,7 @@
 ﻿---------------------------------------------------------------------------------------------------------------------------------------
 local MODULE_NAME, MODULE_PART = "SkuCore", "minimapScanner"
 local L = Sku.L
-local GetNumTrackingTypes = Sku.Compat.GetNumTrackingTypes
-local GetTrackingInfo = Sku.Compat.GetTrackingInfo
-local SetTracking = Sku.Compat.SetTracking
 local _G = _G
-
--- File-level state that used to leak into _G through a missing "local".
-local tRessourceTypes, toptionTypes
 
 SkuCore = SkuCore or LibStub("AceAddon-3.0"):NewAddon("SkuCore", "AceConsole-3.0", "AceEvent-3.0")
 
@@ -1030,7 +1024,7 @@ function MinimapScanner:MinimapScannerOnLogin()
       if SkuCore.inCombat == true then
          return
       end
-      if (Sku.UnitSpeed("player") or 0) <= 0 then
+      if (GetUnitSpeed("player") or 0) <= 0 then
          self.timeCounter = 0   -- Zähler beim Stehenbleiben zurücksetzen
          return
       end

@@ -1,8 +1,5 @@
 ﻿local MODULE_NAME = "SkuMob"
 local L = Sku.L
-local PetAbandon = Sku.Compat.PetAbandon
-local PetRename = Sku.Compat.PetRename
-local LeaveParty = Sku.Compat.LeaveParty
 
 SkuMob.InCombatSounds = {
 	["Interface\\AddOns\\Sku\\SkuMob\\assets\\Target_in_combat_low.mp3"] = L["Default beep sound"],
@@ -475,7 +472,7 @@ local function tBuildTargetMenu(aParent)
 				SkuCore:ConfirmButtonShow(
 					tPrompt,
 					function()
-						PetAbandon()
+						if _G.PetAbandon then pcall(_G.PetAbandon) end
 						tSay(L["MOB_PetReleased"])
 					end,
 					function()
@@ -515,19 +512,13 @@ local function tBuildTargetMenu(aParent)
 				end)
 			end, L["MOB_PetRenameTip"])
 
-			-- Forever: feed the pet with one key (choose food + key), SkuCore/petFeed.lua
-			if Sku.isForever then
-				SkuCore.PetFeed:MenuBuilder(aParent)
-			end
-
 			if SkuMob.pendingPetRename then
 				local tSafeName = SkuMob.pendingPetRename:gsub('["\\\r\n]', '')
 				local tConfirmLabel = L["MOB_PetRenameConfirm"] .. tSafeName
 				local tEntry = SkuOptions:InjectMenuItems(aParent, {tConfirmLabel}, SkuGenericMenuItem)
 				tEntry.sorting = true
 				tEntry.textFull = L["MOB_PetRenameTip"]
-				-- the macro runs in the global environment, where Forever has only C_PetInfo.PetRename
-				tEntry.macrotext = (_G.PetRename and '/run PetRename("' or '/run C_PetInfo.PetRename("') .. tSafeName .. '")'
+				tEntry.macrotext = '/run PetRename("' .. tSafeName .. '")'
 				tEntry.secureMacro = true
 				tEntry.OnAction = function()
 					tSay(L["MOB_PetRenamed"] .. tSafeName)
@@ -575,7 +566,11 @@ local function tBuildTargetMenu(aParent)
 
 		if tInGroup() then
 			tAddAction(aParent, L["MOB_LeaveGroup"], function()
-				LeaveParty()
+				if _G.C_PartyInfo and _G.C_PartyInfo.LeaveParty then
+					_G.C_PartyInfo.LeaveParty()
+				elseif _G.LeaveParty then
+					LeaveParty()
+				end
 				tSay(L["MOB_GroupLeft"])
 			end, L["MOB_LeaveGroupTip"])
 

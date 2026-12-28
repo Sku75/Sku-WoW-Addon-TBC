@@ -89,8 +89,6 @@
 ---------------------------------------------------------------------------------------------------------------------------------------
 local MODULE_NAME, MODULE_PART = "SkuCore", "gatherRoute"
 local L = Sku.L
-local GetNumTrackingTypes = Sku.Compat.GetNumTrackingTypes
-local GetTrackingInfo = Sku.Compat.GetTrackingInfo
 local _G = _G
 local slower = string.lower
 local sfind = string.find
@@ -817,7 +815,7 @@ function GatherRoute:Tick()
       -- Only self-scan when the ambient notifier is NOT producing results: it is
       -- gated on notifyOnRessources AND on the player actually moving.
       local tAmbient = (SkuSettings:Sub("SkuCore").ressourceScanning.notifyOnRessources == true)
-         and ((Sku.UnitSpeed("player") or 0) > 0)
+         and ((GetUnitSpeed("player") or 0) > 0)
       if not tAmbient and GetTime() - gLastSelfScan >= SELF_SCAN_INTERVAL then
          gLastSelfScan = GetTime()
          GatherRoute:RequestScan()

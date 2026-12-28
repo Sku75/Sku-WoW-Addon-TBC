@@ -1,8 +1,5 @@
 ﻿local MODULE_NAME, MODULE_PART = "SkuCore", "alIntegration"
 local L = Sku.L
-local GetItemInfo = Sku.Compat.GetItemInfo
-local GetItemInfoInstant = Sku.Compat.GetItemInfoInstant
-local GetSpellInfo = Sku.Compat.GetSpellInfo
 local _G = _G
 
 SkuCore = SkuCore or LibStub("AceAddon-3.0"):NewAddon("SkuCore", "AceConsole-3.0", "AceEvent-3.0")
@@ -74,6 +71,7 @@ local tExpansions = {
    [2] = "The Burning Crusade",
 }
 
+INVTYPE_RANGEDRIGHT = RANGED
 AtlasLootIntegration.favoriteSlots = {
    [1] = {"INVTYPE_HEAD", {1},},
    [2] = {"INVTYPE_NECK", {2},},
@@ -103,14 +101,6 @@ AtlasLootIntegration.favoriteSlots = {
    [26] = {"INVTYPE_RANGEDRIGHT", {16},},
    [27] = {"INVTYPE_OTHER", {0},},
 }
-
--- Spoken name of a favourite slot: the client's INVTYPE_* string, except the right-hand
--- ranged slot, which Sku calls plain "Ranged". Never written to _G: those strings are
--- Blizzard's and every addon and tooltip reads them.
-local tSlotLabelOverrides = { INVTYPE_RANGEDRIGHT = RANGED }
-function AtlasLootIntegration.GetSlotLabel(aInvType)
-   return tSlotLabelOverrides[aInvType] or _G[aInvType] or L[aInvType] or aInvType
-end
 
 -- [v42.13] Both start as EMPTY TABLES, not nil, and a separate boolean records
 -- whether the index has been built. The nil-as-sentinel these used to be was only
@@ -143,38 +133,6 @@ local function EnsureAtlasLoot()
       _G.AtlasLoot = tAL
    end
    return tAL
-end
-
--- The dungeon/raid loot module's addon name follows the package: the old
--- Classic line ships AtlasLootClassic_DungeonsAndRaids, AtlasLoot Continued
--- (same CurseForge project since 2026-09-17, also on WoW Forever) first
--- AtlasLoot_DungeonsAndRaids, now AtlasLootContinued_DungeonsAndRaids. Ask
--- AtlasLoot's own module list instead of naming one; if the module is not
--- listed (disabled), take the first such addon that is installed.
-local DUNGEONS_MODULE_CANDIDATES = {
-   "AtlasLootContinued_DungeonsAndRaids", "AtlasLoot_DungeonsAndRaids", "AtlasLootClassic_DungeonsAndRaids",
-}
-local tDungeonsModuleName
-local function DungeonsModuleName(aAL)
-   if tDungeonsModuleName then return tDungeonsModuleName end
-   local ok, tList = pcall(aAL.Loader.GetLootModuleList, aAL.Loader)
-   if ok and type(tList) == "table" and type(tList.module) == "table" then
-      for _, tModule in ipairs(tList.module) do
-         if type(tModule.addonName) == "string" and tModule.addonName:find("_DungeonsAndRaids$") then
-            tDungeonsModuleName = tModule.addonName
-            return tDungeonsModuleName
-         end
-      end
-   end
-   local tGetInfo = (C_AddOns and C_AddOns.GetAddOnInfo) or GetAddOnInfo
-   for _, tName in ipairs(DUNGEONS_MODULE_CANDIDATES) do
-      local okInfo, tFound = pcall(tGetInfo, tName)
-      if okInfo and tFound then
-         tDungeonsModuleName = tName
-         return tName
-      end
-   end
-   return DUNGEONS_MODULE_CANDIDATES[#DUNGEONS_MODULE_CANDIDATES]
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
@@ -300,7 +258,7 @@ function AtlasLootIntegration:RebuildWishlistCache()
          local list = tFavs[invType]
          if type(list) == "table" then
             for _, favLink in ipairs(list) do
-               local favID = GetItemInfoInstant and GetItemInfoInstant(favLink)
+               local favID = _G.GetItemInfoInstant and _G.GetItemInfoInstant(favLink)
                if favID then tCache[favID] = true end
             end
          end
@@ -339,8 +297,8 @@ function AtlasLootIntegration:RemoveItemFromWishlist(itemID)
       if type(list) == "table" then
          for q = #list, 1, -1 do
             local favLink = list[q]
-            local favID = GetItemInfoInstant
-               and GetItemInfoInstant(favLink)
+            local favID = _G.GetItemInfoInstant
+               and _G.GetItemInfoInstant(favLink)
             local matches = (favID == itemID)
             if not matches and type(favLink) == "string"
                and favLink:find(tIdStr, 1, true) then
@@ -483,13 +441,12 @@ local function BuildSource(ini, boss, typ, item, diffID)
        end
    end
    if ini then
-      local tDungeonsModule = DungeonsModuleName(tAL)
-      local iniName, bossName = AtlasLoot.ItemDB:GetNameData_UNSAFE(tDungeonsModule, ini, boss)
+      local iniName, bossName = AtlasLoot.ItemDB:GetNameData_UNSAFE("AtlasLootClassic_DungeonsAndRaids", ini, boss)
       iniName = stripColorCodes(iniName)
       bossName = stripColorCodes(bossName)
       --print("iniName, bossName", iniName, bossName)
 
-      local npcID = AtlasLoot.ItemDB:GetNpcID_UNSAFE(tDungeonsModule, ini, boss)
+      local npcID = AtlasLoot.ItemDB:GetNpcID_UNSAFE("AtlasLootClassic_DungeonsAndRaids", ini, boss)
       if type(npcID) == "table" then npcID = npcID[1] end
       local dropRate = AtlasLoot.Data.Droprate:GetData(npcID, item)
       if bossName and diffID then
@@ -1357,7 +1314,7 @@ function AtlasLootIntegration:alIntegrationMenuBuilder()
          for invType = 1, #AtlasLootIntegration.favoriteSlots do
             local list = tFavs[invType] or {}
             for _, itemLink in ipairs(list) do
-               local itemID = GetItemInfoInstant and GetItemInfoInstant(itemLink)
+               local itemID = _G.GetItemInfoInstant and _G.GetItemInfoInstant(itemLink)
                if itemID and tItemDropTable and tItemDropTable[itemID] then
                   for _, src in ipairs(tItemDropTable[itemID]) do
                      -- src hat Format "Dungeon - Boss (Difficulty)"
@@ -1410,7 +1367,7 @@ function AtlasLootIntegration:alIntegrationMenuBuilder()
       tBySlot.BuildChildren = function(self)
          for x = 1, #AtlasLootIntegration.favoriteSlots do
             if AtlasLootIntegration.favoriteSlots[x][1] then
-               local tSlotLabel = AtlasLootIntegration.GetSlotLabel(AtlasLootIntegration.favoriteSlots[x][1])
+               local tSlotLabel = _G[AtlasLootIntegration.favoriteSlots[x][1]] or L[AtlasLootIntegration.favoriteSlots[x][1]] or AtlasLootIntegration.favoriteSlots[x][1]
                local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {tSlotLabel}, SkuGenericMenuItem)
                tNewMenuEntry.dynamic = true
                tNewMenuEntry.sorting = true

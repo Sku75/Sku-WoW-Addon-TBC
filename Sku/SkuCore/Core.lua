@@ -7,23 +7,8 @@ skudebuglevel = 1
 local MODULE_NAME = "SkuCore"
 local _G = _G
 local L = Sku.L
-local GetItemInfoInstant = Sku.Compat.GetItemInfoInstant
-local GetPetHappiness = Sku.Compat.GetPetHappiness
-local GetStablePetInfo = Sku.Compat.GetStablePetInfo
-
--- File-level state that used to leak into _G through a missing "local".
-local CLASS_IDS, tLastFallSoundNum, tdiold, tdisold
 
 local tStartDebugTimestamp = GetTime() or 0
-
--- Forever: Sku calling these taints Blizzard's own action bars (blocked SetPointBase, secret
--- SetCooldown errors in Blizzard_ActionBar), so the refresh is skipped there.
-local function SkuCoreRefreshActionBars()
-	if Sku.isForever then return end
-	SetActionBarToggles(1,1,1,1,1)
-	MultiActionBar_Update()
-	UIParent_ManageFramePositions()
-end
 
 SkuCoreDB = {}
 SkuCore = LibStub("AceAddon-3.0"):NewAddon("SkuCore", "AceConsole-3.0", "AceEvent-3.0")
@@ -254,12 +239,6 @@ SkuStatus = {
 	["casting"] = 0,
 }
 
--- "alive and present" without reading the health number: UnitHealth is always a secret value on
--- WoW Forever (SecretReturns in its API docs), and these two flags answer the same on every client
-local function tUnitAlive(aUnit)
-	return UnitExists(aUnit) and not UnitIsDead(aUnit)
-end
-
 -- Parallel-Ansage-Helfer für Drinnen/Draußen. Greift den SkuVoice-
 -- Queue NICHT an: weder Abschneiden noch Anstellen — stattdessen
 -- holt er die Audio-Datei via SkuVoice:GetAudiodata (Pfad + Datei +
@@ -341,8 +320,6 @@ SkuCore.interactFramesListManual = {
 	["GuildBankFrame"] = function(...) SkuCore:Build_GuildBankFrame(...) end,
 	["CraftFrame"] = function(...) SkuCore:Build_CraftFrame(...) end,
 	["TradeSkillFrame"] = function(...) SkuCore:Build_TradeSkillFrame(...) end,
-	-- Forever: the one crafting window for all professions, see professionsForever.lua.
-	["ProfessionsFrame"] = Sku.isForever and function(...) SkuCore:Build_ProfessionsFrame(...) end or nil,
 	["PetStableFrame"] = function(...) SkuCore:Build_PetStableFrame(...) end,
 	["GossipFrame"] = function(...) SkuCore:GossipFrame(...) end,
 	["QuestFrame"] = function(...) SkuCore:QuestFrame(...) end,
@@ -350,10 +327,6 @@ SkuCore.interactFramesListManual = {
 	["ClassTrainerFrame"] = function(...) SkuCore:Build_ClassTrainerFrame(...) end,
 	["CharacterFrame"] = function(...) SkuCore:Build_CharacterFrame(...) end,
 	["PlayerTalentFrame"] = function(...) SkuCore:Build_TalentFrame(...) end,
-	-- Forever: the N key opens PlayerSpellsFrame, see talentsForever.lua.
-	["PlayerSpellsFrame"] = Sku.isForever and function(...) SkuCore:Build_PlayerSpellsFrame(...) end or nil,
-	-- Forever: achievements and legacy, see achievementsForever.lua.
-	["LegacySystemFrame"] = Sku.isForever and function(...) SkuCore:Build_LegacySystemFrame(...) end or nil,
 	["RolePollPopup"] = function(...) SkuCore:Build_RolePollPopup(...) end,
 	-- ReadyCheckFrame is only a wrapper around ReadyCheckListenerFrame; walked
 	-- generically that wrapper becomes an extra menu level and the Yes/No buttons
@@ -366,9 +339,6 @@ SkuCore.interactFramesListManual = {
 	-- menu opens the ItemSocketingFrame via macrotext (Vorlage-Stil),
 	-- and this builder produces the accessible per-socket / gem menu.
 	["ItemSocketingFrame"] = function(...) if SkuCore.Socketing and SkuCore.Socketing.Build_SocketingFrame then SkuCore.Socketing:Build_SocketingFrame(...) end end,
-	-- Forever: merchant window built from the merchant API, see merchantForever.lua.
-	-- Elsewhere the generic frame scan keeps building it.
-	["MerchantFrame"] = Sku.isForever and function(...) SkuCore:Build_MerchantFrame(...) end or nil,
 
 }
 
@@ -398,8 +368,6 @@ SkuCore.interactFramesList = {
 	"SkillFrame",
 	"HonorFrame",
 	"PlayerTalentFrame",
-	"PlayerSpellsFrame",
-	"LegacySystemFrame",
 	"InspectFrame",
 	"GuildBankFrame",
 	--"BankFrame",
@@ -407,7 +375,6 @@ SkuCore.interactFramesList = {
 	--"GroupLootContainer",
 	"TradeFrame",
 	"TradeSkillFrame",
-	"ProfessionsFrame",
 	--"DropDownList2",
 	--"FriendsFrame",
 	--"GameMenuFrame",
@@ -419,11 +386,6 @@ SkuCore.interactFramesList = {
 	--"MainMenuBar",
 	"ReadyCheckFrame",
 	"RolePollPopup",
-	-- Guild invitation on Forever: its own window (StaticPopupSpecial_Show), not one of StaticPopup1-3.
-	-- Anniversary and Era never load it (GuildInviteFrame.lua is cata/mists/mainline only); they show the
-	-- "GUILD_INVITE" StaticPopup instead. Its OnHide declines the invitation, so closing the Sku menu
-	-- declines it too, exactly like Escape in Blizzard's own UI (hideOnEscape).
-	"GuildInviteFrame",
 	-- "PVEFrame", "LFGParentFrame" entfernt (Dungeon-Browser wird neu aufgebaut)
 	"ItemSocketingFrame",
 }
@@ -440,20 +402,11 @@ SkuCore.interactFramesList = {
 SkuCore.localWindowContributors = {
 	{ frame = "MailFrame",    label = function() return Sku.L["Mail"] end,
 	  build = function(self) if SkuCore.MailMenuBuilder then SkuCore.MailMenuBuilder(self) end end },
-	-- Forever has Blizzard's new auction house window (AuctionHouseFrame, auctionHouseForever.lua); AuctionFrame is nil there.
-	-- SkuCore.AuctionHouseForever exists only on Forever. On Forever the menu is still opened by the old module's
-	-- AUCTION_HOUSE_SHOW handler (auctionHouse.lua), which opens Local > Auktionshaus on every client.
-	{ frame = Sku.isForever and "AuctionHouseFrame" or "AuctionFrame", label = function() return Sku.L["Auktionshaus"] end,
-	  build = function(self)
-		if SkuCore.AuctionHouseForever then
-			SkuCore.AuctionHouseForever:MenuBuilder(self)
-		elseif SkuCore.AuctionHouse and SkuCore.AuctionHouse.AuctionHouseMenuBuilder then
-			SkuCore.AuctionHouse.AuctionHouseMenuBuilder(self)
-		end
-	  end },
-	{ frame = Sku.isForever and "SocialUIFrame" or "FriendsFrame", label = function() return Sku.L["Social"] end,
+	{ frame = "AuctionFrame", label = function() return Sku.L["Auktionshaus"] end,
+	  build = function(self) if SkuCore.AuctionHouse and SkuCore.AuctionHouse.AuctionHouseMenuBuilder then SkuCore.AuctionHouse.AuctionHouseMenuBuilder(self) end end },
+	{ frame = "FriendsFrame", label = function() return Sku.L["Social"] end,
 	  build = function(self) if SkuCore.Friends and SkuCore.Friends.FriendsMenuBuilder then SkuCore.Friends.FriendsMenuBuilder(self) end end },
-	{ frame = Sku.Compat.QuestLogFrameName, label = function() return Sku.L["SkuQuestMenuEntry"] end,
+	{ frame = "QuestLogFrame", label = function() return Sku.L["SkuQuestMenuEntry"] end,
 	  build = function(self) if SkuQuest and SkuQuest.MenuBuilder then SkuQuest:MenuBuilder(self) end end },
 }
 
@@ -637,12 +590,6 @@ function SkuCore:OnInitialize()
 	-- (SkuCore:RefreshProfessionMenu, LocalMenu.lua).
 	SkuDispatcher:RegisterEventCallback("TRADE_SKILL_UPDATE", SkuCore.PROFESSION_LIST_UPDATE)
 	SkuDispatcher:RegisterEventCallback("CRAFT_UPDATE", SkuCore.PROFESSION_LIST_UPDATE)
-	-- Forever: the same signals for the crafting window (professionsForever.lua)
-	if Sku.isForever then
-		SkuDispatcher:RegisterEventCallback("TRADE_SKILL_LIST_UPDATE", SkuCore.PROFESSIONS_LIST_UPDATE)
-		SkuDispatcher:RegisterEventCallback("TRADE_SKILL_DATA_SOURCE_CHANGED", SkuCore.PROFESSIONS_LIST_UPDATE)
-		SkuDispatcher:RegisterEventCallback("TRADE_SKILL_ITEM_CRAFTED_RESULT", SkuCore.PROFESSIONS_LIST_UPDATE)
-	end
 	SkuDispatcher:RegisterEventCallback("TRADE_SHOW", SkuCore.TRADE_SHOW)
 	SkuDispatcher:RegisterEventCallback("TRADE_CLOSED", SkuCore.TRADE_CLOSED)
 	SkuDispatcher:RegisterEventCallback("TRADE_ACCEPT_UPDATE", SkuCore.TRADE_ACCEPT_UPDATE)
@@ -863,7 +810,7 @@ do
          tGaugeSamples[tGaugeIdx] = tHTick
       end
       tGaugeY, tGaugeX, tGaugeT = tPosY, tPosX, tNow
-      local tSpeed = Sku.UnitSpeed("player")
+      local tSpeed = GetUnitSpeed("player")
       if tGaugeSamples[4] and tSpeed and tSpeed > 1 then
          local tSum = tGaugeSamples[1] + tGaugeSamples[2] + tGaugeSamples[3] + tGaugeSamples[4]
          local tRatio = math.min((tSum / 4) / tSpeed, 1)
@@ -1663,23 +1610,6 @@ local SkuCoreOldPetHappinessCounter = 0
 
 ---@type integer|nil
 local SkuCoreOldPetHappiness = nil
--- Trainer window filters. A class trainer shows only what can be learned. Beast training on
--- Forever shows everything, so that skills the pet already knows stand in the list as learned
--- and the list does not look empty when nothing new can be learned.
-function SkuCore:ApplyTrainerFilters()
-	local tAll = Sku.isForever == true and C_Trainer.GetTrainerType() == Enum.TrainerType.Pet
-	SetTrainerServiceTypeFilter("available", true)
-	SetTrainerServiceTypeFilter("unavailable", tAll)
-	SetTrainerServiceTypeFilter("used", tAll)
-	if tAll then
-		C_Timer.After(0.3, function()
-			if _G["ClassTrainerFrame"]:IsVisible() == true then
-				SkuCore:CheckFrames(nil, nil, true)
-			end
-		end)
-	end
-end
-
 function SkuCore:OnEnable()
 	--dprint("SkuCore OnEnable")
 	-- Apply persisted per-feature on/off BEFORE AceAddon auto-enables our modules
@@ -1778,14 +1708,18 @@ function SkuCore:OnEnable()
 	f:SetScript("OnUpdate", function(self, time)
 		if ClassTrainerFrame and tClassTrainerFrameHooked == false then
 			tClassTrainerFrameHooked = true
-			SkuCore:ApplyTrainerFilters()
+			SetTrainerServiceTypeFilter("available", true)
+			SetTrainerServiceTypeFilter("unavailable", false)
+			SetTrainerServiceTypeFilter("used", false)
 			if _G["ClassTrainerSkill2"] then
 				C_Timer.After(0.1, function()
 					_G["ClassTrainerSkill2"]:Click("LeftMouse")
 				end)
 			end
 			ClassTrainerFrame:HookScript("OnShow", function()
-				SkuCore:ApplyTrainerFilters()
+				SetTrainerServiceTypeFilter("available", true)
+				SetTrainerServiceTypeFilter("unavailable", false)
+				SetTrainerServiceTypeFilter("used", false)
 				if _G["ClassTrainerSkill2"] then
 					C_Timer.After(0.1, function()
 						_G["ClassTrainerSkill2"]:Click("LeftMouse")
@@ -1816,8 +1750,8 @@ function SkuCore:OnEnable()
 		if SkuCore:PlayerIsHunter()
 			and SkuSettings:Sub("SkuCore").classes.hunter.petHappyness == true
 			-- make sure player isn't dead and pet exists
-			and tUnitAlive("player")
-			and tUnitAlive("pet")
+			and UnitHealth("player") ~= 0
+			and UnitHealth("pet") ~= 0
 		then
 			SkuCoreOldPetHappinessCounter = SkuCoreOldPetHappinessCounter + time
 			if SkuCoreOldPetHappinessCounter > 2 then
@@ -1959,17 +1893,13 @@ function SkuCore:OnEnable()
 			SkuStatus.falling = 0
 		end
 ]]		
-		-- UnitIsAFK is a secret value during a chat messaging lockdown (Forever instance encounters): the state stays as it was.
-		local tIsAfk = UnitIsAFK("player")
-		if not Sku.IsSecret(tIsAfk) then
-			if tIsAfk == true then
-				if SkuStatus.afk == 0 then
-					SkuStatus.afk = GetTime()
-					SkuOptions.Voice:OutputString("male-Fallen", false, true, 0.2)
-				end
-			else
-				SkuStatus.afk = 0
+		if UnitIsAFK("player") == true then
+			if SkuStatus.afk == 0 then
+				SkuStatus.afk = GetTime()
+				SkuOptions.Voice:OutputString("male-Fallen", false, true, 0.2)
 			end
+		else
+			SkuStatus.afk = 0
 		end
 		if UnitIsDead("player") == true then
 			if SkuStatus.dead == 0 then
@@ -2081,109 +2011,113 @@ function SkuCore:OnEnable()
 		if SkuCoreMovement then
 			if UnitOnTaxi("player") ~= true then
 
-				-- World position in yards straight from UnitPosition. This used to go through the world
-				-- map's map ID, which after a taxi flight stayed empty until the map was opened, so the
-				-- map was shown and hidden from here, mid-movement. Only distances are taken from it.
-				local tNewY, tNewX = UnitPosition("player")
-				if tNewX and tNewY then
+				local tTest = UnitPosition("player")
+				if tTest and WorldMapFrame:GetMapID() ~= 947 then
+					--due to unknown reasons with tbc WorldMapFrame:GetMapID does not return any value after taxi transfer before the world map was openend at least once
+					if C_Map.GetPlayerMapPosition(WorldMapFrame:GetMapID(), "player") == nil then
+						if not WorldMapFrame:IsShown() then
+							WorldMapFrame:Show()
+							WorldMapFrame:Hide()
+						end
+					end
+					--dprint(WorldMapFrame:GetMapID())
+					if C_Map.GetPlayerMapPosition(WorldMapFrame:GetMapID(), "player") then
+						local _, worldPosition = C_Map.GetWorldPosFromMapPos(WorldMapFrame:GetMapID(), C_Map.GetPlayerMapPosition(WorldMapFrame:GetMapID(), "player"))
+						local tNewX, tNewY = worldPosition:GetXY()
 
-					-- Walk-to-interact arming: the native "Interact With Target" key (G,
-					-- INTERACTTARGET) auto-walks the character via the engine's own movement
-					-- controller -- no movement key is held, so none of the intent flags
-					-- below are set and getting wedged on the way to the target used to stay
-					-- silent. EngineMoving (PLAYER_STARTED_MOVING/PLAYER_STOPPED_MOVING)
-					-- keeps reporting true while pushing against an obstacle, so it arms the
-					-- warning for any engine-driven walk. Excluded: pure turning (turning in
-					-- place is not a collision -- and the flag conflates strafing, which the
-					-- intent flags already cover), falling (a straight-down fall has no
-					-- horizontal displacement and would false-beep), and autofollow (that
-					-- case belongs to the follow-collision block below).
-					local tEngineWalkArm = SkuCoreMovement.Flags.EngineMoving == true
-						and SkuCoreMovement.Flags.IsTurningOrAutorunningOrStrafing ~= true
-						and IsFalling() ~= true
-						and (not SkuStatus or SkuStatus.follow == 0)
-					if SkuCoreMovement.Flags.MoveForward == true or SkuCoreMovement.Flags.StrafeLeft == true or SkuCoreMovement.Flags.StrafeRight == true or SkuCoreMovement.Flags.MoveBackward == true or SkuCoreMovement.Flags.AutoRun == true or tEngineWalkArm == true then
-						local _, tDistance = SkuCore:Distance(tNewX, tNewY, SkuCoreMovement.LastPosition.x, SkuCoreMovement.LastPosition.y)
-						local currentSpeed, runSpeed, flightSpeed, swimSpeed = Sku.UnitSpeed("player")
-						-- Speed hidden (WoW Forever in combat): tMod 0 gives no verdict, every
-						-- distance test below fails and the counter resets.
-						local tMod = 0
-						if currentSpeed then
-							tMod = currentSpeed / 7
+						-- Walk-to-interact arming: the native "Interact With Target" key (G,
+						-- INTERACTTARGET) auto-walks the character via the engine's own movement
+						-- controller -- no movement key is held, so none of the intent flags
+						-- below are set and getting wedged on the way to the target used to stay
+						-- silent. EngineMoving (PLAYER_STARTED_MOVING/PLAYER_STOPPED_MOVING)
+						-- keeps reporting true while pushing against an obstacle, so it arms the
+						-- warning for any engine-driven walk. Excluded: pure turning (turning in
+						-- place is not a collision -- and the flag conflates strafing, which the
+						-- intent flags already cover), falling (a straight-down fall has no
+						-- horizontal displacement and would false-beep), and autofollow (that
+						-- case belongs to the follow-collision block below).
+						local tEngineWalkArm = SkuCoreMovement.Flags.EngineMoving == true
+							and SkuCoreMovement.Flags.IsTurningOrAutorunningOrStrafing ~= true
+							and IsFalling() ~= true
+							and (not SkuStatus or SkuStatus.follow == 0)
+						if SkuCoreMovement.Flags.MoveForward == true or SkuCoreMovement.Flags.StrafeLeft == true or SkuCoreMovement.Flags.StrafeRight == true or SkuCoreMovement.Flags.MoveBackward == true or SkuCoreMovement.Flags.AutoRun == true or tEngineWalkArm == true then
+							local _, tDistance = SkuCore:Distance(tNewX, tNewY, SkuCoreMovement.LastPosition.x, SkuCoreMovement.LastPosition.y)
+							local currentSpeed, runSpeed, flightSpeed, swimSpeed = GetUnitSpeed("player")
+							local tMod = currentSpeed / 7
 
 							if IsSwimming() then
 								tMod = (currentSpeed / swimSpeed) / runSpeed
 							end
-						end
 
-						local tSound = 0
-						if tDistance < 0.25 * tMod then
-							tSound = 1
-						elseif tDistance < 0.45 * tMod then
-							tSound = 2
-						elseif tDistance < 0.60 * tMod then
-							tSound = 3
-						elseif tDistance < 0.85 * tMod then
-							tSound = 4
-						elseif tDistance < 1.00 * tMod then
-							tSound = 5
-						end
-
-						-- The counter must count CONSECUTIVE slow ticks -- it used to have no
-						-- reset at all except when it fired, which made it a lifetime
-						-- accumulator: the first tick after every PLAYER_STARTED_MOVING
-						-- samples a partial window (we were standing at the previous sample)
-						-- and scores as "too slow", so ~every 6th movement START produced a
-						-- phantom warning with nothing in the way, minutes apart. Harmless-ish
-						-- while only held movement keys armed this; the engine-walk arm above
-						-- added every auto-interact walk (NPC to NPC) as another source. Reset
-						-- on any good tick, exactly like the follow-collision block below.
-						if tSound ~= 0 then
-							SkuCoreMovement.counter = SkuCoreMovement.counter + 1
-							if SkuCoreMovement.counter > 5 and tSound > 0 then
-								SkuCoreMovement.counter = 0
-								dprint("selfCollision fire", "tier", tSound, "dist", tostring(math.floor(tDistance * 100) / 100), "mod", tostring(math.floor(tMod * 100) / 100), "engineArm", tostring(tEngineWalkArm))
-								SkuOptions.Voice:OutputString("sound-stuck"..tSound, false, false, 0.8)
+							local tSound = 0
+							if tDistance < 0.25 * tMod then
+								tSound = 1
+							elseif tDistance < 0.45 * tMod then
+								tSound = 2
+							elseif tDistance < 0.60 * tMod then
+								tSound = 3
+							elseif tDistance < 0.85 * tMod then
+								tSound = 4
+							elseif tDistance < 1.00 * tMod then
+								tSound = 5
 							end
+
+							-- The counter must count CONSECUTIVE slow ticks -- it used to have no
+							-- reset at all except when it fired, which made it a lifetime
+							-- accumulator: the first tick after every PLAYER_STARTED_MOVING
+							-- samples a partial window (we were standing at the previous sample)
+							-- and scores as "too slow", so ~every 6th movement START produced a
+							-- phantom warning with nothing in the way, minutes apart. Harmless-ish
+							-- while only held movement keys armed this; the engine-walk arm above
+							-- added every auto-interact walk (NPC to NPC) as another source. Reset
+							-- on any good tick, exactly like the follow-collision block below.
+							if tSound ~= 0 then
+								SkuCoreMovement.counter = SkuCoreMovement.counter + 1
+								if SkuCoreMovement.counter > 5 and tSound > 0 then
+									SkuCoreMovement.counter = 0
+									dprint("selfCollision fire", "tier", tSound, "dist", tostring(math.floor(tDistance * 100) / 100), "mod", tostring(math.floor(tMod * 100) / 100), "engineArm", tostring(tEngineWalkArm))
+									SkuOptions.Voice:OutputString("sound-stuck"..tSound, false, false, 0.8)
+								end
+							else
+								SkuCoreMovement.counter = 0
+							end
+
+
+							--collect terrain data test
+							--[[
+							local tExtMap = SkuNav.Geo:GetBestMapForUnit("player")
+							if not SkuCoreDB.TerrainData then
+								SkuCoreDB.TerrainData = {}
+							end
+							if not SkuCoreDB.TerrainData[tExtMap] then
+								SkuCoreDB.TerrainData[tExtMap] = {}
+							end
+							local function round(val, decimal)
+								if (decimal) then
+									return math.floor( (val * 10^decimal) + 0.5) / (10^decimal)
+								else
+									return math.floor(val+0.5)
+								end
+							end
+							local tIntX, tIntY = round(tNewX, 0), round(tNewY, 0)
+							if not SkuCoreDB.TerrainData[tExtMap][tIntX] then
+								SkuCoreDB.TerrainData[tExtMap][tIntX] = {}
+							end
+							if tSound ~= 0 then
+								SkuCoreDB.TerrainData[tExtMap][tIntX][tIntY] = true
+							else
+								SkuCoreDB.TerrainData[tExtMap][tIntX][tIntY] = false
+							end
+							]]
+
+
 						else
+							-- disarmed (standing, turning, falling, following): the run of slow
+							-- ticks is over, so it must not carry into the next movement episode
 							SkuCoreMovement.counter = 0
 						end
-
-
-						--collect terrain data test
-						--[[
-						local tExtMap = SkuNav.Geo:GetBestMapForUnit("player")
-						if not SkuCoreDB.TerrainData then
-							SkuCoreDB.TerrainData = {}
-						end
-						if not SkuCoreDB.TerrainData[tExtMap] then
-							SkuCoreDB.TerrainData[tExtMap] = {}
-						end
-						local function round(val, decimal)
-							if (decimal) then
-								return math.floor( (val * 10^decimal) + 0.5) / (10^decimal)
-							else
-								return math.floor(val+0.5)
-							end
-						end
-						local tIntX, tIntY = round(tNewX, 0), round(tNewY, 0)
-						if not SkuCoreDB.TerrainData[tExtMap][tIntX] then
-							SkuCoreDB.TerrainData[tExtMap][tIntX] = {}
-						end
-						if tSound ~= 0 then
-							SkuCoreDB.TerrainData[tExtMap][tIntX][tIntY] = true
-						else
-							SkuCoreDB.TerrainData[tExtMap][tIntX][tIntY] = false
-						end
-						]]
-
-
-					else
-						-- disarmed (standing, turning, falling, following): the run of slow
-						-- ticks is over, so it must not carry into the next movement episode
-						SkuCoreMovement.counter = 0
+						SkuCoreMovement.LastPosition.x, SkuCoreMovement.LastPosition.y = tNewX, tNewY
 					end
-					SkuCoreMovement.LastPosition.x, SkuCoreMovement.LastPosition.y = tNewX, tNewY
 				end
 
 				-- Follow-collision: warn (reusing the sound-stuck tiers) when we are
@@ -2231,13 +2165,9 @@ function SkuCore:OnEnable()
 							-- fallback mode (instances): positions are dead, so use the
 							-- LibRangeCheck lower bracket vs the keep-up baseline (refreshed
 							-- each moving tick) as a coarse "how far behind" proxy.
-							-- Speed hidden (WoW Forever in combat): no baseline and no verdict.
-							local tSpeed = Sku.UnitSpeed("player")
-							local moving = (tSpeed or 0) > 0.5
+							local moving = (GetUnitSpeed("player") or 0) > 0.5
 							local tLibMin
-							if not tSpeed then
-								fs.baseLibMin = nil
-							elseif SkuOptions and SkuOptions.RangeCheck and SkuOptions.RangeCheck.GetRange then
+							if SkuOptions and SkuOptions.RangeCheck and SkuOptions.RangeCheck.GetRange then
 								local ok, a = pcall(function() return SkuOptions.RangeCheck:GetRange(tLeader) end)
 								if ok then tLibMin = a end
 							end
@@ -2292,7 +2222,7 @@ function SkuCore:OnEnable()
 			SkuCore.TurnToUnit:TurnToUnitTurn180()
 		end
 
-		if not Sku.isForever and SkuOptions:SkuKeyBindsMatchKey(aKey, "SKU_KEY_DOMONITORPARTYHEALTH2CONTI") then
+		if SkuOptions:SkuKeyBindsMatchKey(aKey, "SKU_KEY_DOMONITORPARTYHEALTH2CONTI") then
 			SkuCore.Aq:MonitorPartyHealth2Conti()
 		end
 
@@ -2305,7 +2235,7 @@ function SkuCore:OnEnable()
 			SkuCore:DoGroupRangeCheck()
 		end
 
-		if not Sku.isForever and SkuOptions:SkuKeyBindsMatchKey(aKey, "SKU_KEY_DOMONITORPARTYHEALTH2CONTI") then
+		if SkuOptions:SkuKeyBindsMatchKey(aKey, "SKU_KEY_DOMONITORPARTYHEALTH2CONTI") then
 			if UnitInRaid("player") ~= nil then
 				SkuCore.Aq:MonitorRaidHealth2Conti(true)
 			elseif UnitInParty("player") == true then
@@ -2922,10 +2852,17 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------------
 function SkuCore:PLAYER_LOGIN(...)
 	--dprint("PLAYER_LOGIN", ...)
+	SkuCore.TalentTempFlag = true
+
 	local f = CreateFrame("GameTooltip", "SkuScanningTooltip"); -- Tooltip name cannot be nil
 	SkuScanningTooltip = f
 	f:SetOwner(WorldFrame, "ANCHOR_NONE");
 	f:AddFontStrings(f:CreateFontString( "$parentTextLeft1", nil, "GameTooltipText" ), f:CreateFontString( "$parentTextRight1", nil, "GameTooltipText" ))
+
+	--we need to do that to have all craftframe elementes available on first use; otherwise it won't be complete on first open, as the data from the server take a few ms
+	UIParentLoadAddOn("Blizzard_CraftUI")
+	CraftFrame:Show()
+	CraftFrame:Hide()
 
 	SkuSettings:Sub("SkuCore").trainerSkillsUnavailableDisabled = false
 end
@@ -3385,12 +3322,23 @@ function SkuCore:PLAYER_ENTERING_WORLD(...)
 
 			C_Timer.After(15, function()
 				if InCombatLockdown() ~= true then
-					SkuCoreRefreshActionBars()
+					TRAINER_FILTER_AVAILABLE = 1 
+					TRAINER_FILTER_UNAVAILABLE = 0 
+					TRAINER_FILTER_USED = 0
+					SetActionBarToggles(1,1,1,1,1) 
+					--[[
+					SHOW_MULTI_ACTIONBAR_1 = 1 
+					SHOW_MULTI_ACTIONBAR_2 = 1 
+					SHOW_MULTI_ACTIONBAR_3 = 1 
+					SHOW_MULTI_ACTIONBAR_4 = 1 
+					]]
+					MultiActionBar_Update() 
+					UIParent_ManageFramePositions() 
 
 					C_CVar.SetCVar("instantQuestText", "1")
 					C_CVar.SetCVar("autoLootDefault", "1")
 					dprint("autoLootDefault", C_CVar.GetCVar("autoLootDefault", "1"))
-					if not Sku.isForever then C_CVar.SetCVar("alwaysShowActionBars", "1") end
+					C_CVar.SetCVar("alwaysShowActionBars", "1")
 					C_CVar.SetCVar("cameraSmoothStyle", "2")
 					C_CVar.SetCVar("removeChatDelay", "1")
 
@@ -3432,10 +3380,22 @@ function SkuCore:PLAYER_ENTERING_WORLD(...)
 			
 			C_Timer.After(10, function()
 				if InCombatLockdown() ~= true then
-					SkuCoreRefreshActionBars()
+					TRAINER_FILTER_AVAILABLE = 1 
+					TRAINER_FILTER_UNAVAILABLE = 0 
+					TRAINER_FILTER_USED = 0
+					SetActionBarToggles(1,1,1,1,1) 
+					
+					
+					SHOW_MULTI_ACTIONBAR_1 = 1 
+					SHOW_MULTI_ACTIONBAR_2 = 1 
+					SHOW_MULTI_ACTIONBAR_3 = 1 
+					SHOW_MULTI_ACTIONBAR_4 = 1 
+					
+					MultiActionBar_Update() 
+					UIParent_ManageFramePositions() 
 					C_CVar.SetCVar("instantQuestText", "1")
 					C_CVar.SetCVar("autoLootDefault", "1")
-					if not Sku.isForever then C_CVar.SetCVar("alwaysShowActionBars", "1") end
+					C_CVar.SetCVar("alwaysShowActionBars", "1")
 					C_CVar.SetCVar("cameraSmoothStyle", "2")
 					C_CVar.SetCVar("removeChatDelay", "1")
 				end
@@ -3461,26 +3421,32 @@ function SkuCore:PLAYER_ENTERING_WORLD(...)
 		end
 		--
 
-		-- No silent window opens at login. Sku used to show and hide the world map, click the
-		-- backpack button twice and toggle the talent window here, so those frames existed before
-		-- the hooks below. That ran Blizzard's window code as Sku code: on Forever the talent
-		-- window's OnShow/OnHide re-laid out the action bars tainted, and in combat Blizzard's
-		-- next bar layout was blocked (ADDON_ACTION_BLOCKED MainActionBar:SetPointBase). Nothing
-		-- needs them: the SkuCoreControl ticker hooks a load-on-demand window when it appears,
-		-- the collision check reads UnitPosition, the bag menu reads the Container API.
+		WorldMapFrame:Show()
+		WorldMapFrame:Hide()
 
 		hooksecurefunc(TaxiFrame, "Show", SkuCore.TaxiFrame_OnShow)
 		hooksecurefunc(TaxiFrame, "Hide", SkuCore.TaxiFrame_OnHide)
+		
+		MainMenuBarBackpackButton:Click()
+		MainMenuBarBackpackButton:Click()
 
 		-- Prime the in-combat item-use mirrors (bag tree + character-slot tree) at login so
 		-- the very FIRST combat of a session can /use bag items and on-use gear even if the
 		-- player never manually opened the bags or character sheet. Silent -- no menu, no
 		-- voice (see SkuCore:PrimeCombatMirrors). Deferred a moment so the Blizzard bag /
-		-- character data (which can lag login by a few ms) are fully populated first.
+		-- character data (which can lag login by a few ms) are fully populated first, and so
+		-- the just-issued backpack toggles above have settled closed.
 		C_Timer.After(0.5, function() pcall(function() SkuCore:PrimeCombatMirrors() end) end)
 
+		if SkuCore.TalentTempFlag == true then
+			_G["TalentMicroButton"]:Click()
+		end
+		
 		C_Timer.NewTimer(1, function()
-
+			if SkuCore.TalentTempFlag == true then
+				_G["TalentMicroButton"]:Click()
+			end
+			
 			-- [43.2] Identical to the lazy installer in the SkuCoreControl ticker (~1658).
 			-- It used to wrap both hooks around ONE shared boolean
 			-- (SkuDropdownlistGenericFlag): any Show set it, and only the FIRST Hide after
@@ -3494,12 +3460,13 @@ function SkuCore:PLAYER_ENTERING_WORLD(...)
 			-- plus tGenericCloseBookkeepingFlag), which is what the flag was standing in
 			-- for, so dropping it costs nothing and makes both installers behave the same.
 			for x = 1, #SkuCore.interactFramesList do
-				if _G[SkuCore.interactFramesList[x]] and not SkuCore.interactFramesListHooked[SkuCore.interactFramesList[x]] then
+				if _G[SkuCore.interactFramesList[x]] then
 					hooksecurefunc(_G[SkuCore.interactFramesList[x]], "Show", SkuCore.GENERIC_OnOpen)
 					hooksecurefunc(_G[SkuCore.interactFramesList[x]], "Hide", SkuCore.GENERIC_OnClose)
 					SkuCore.interactFramesListHooked[SkuCore.interactFramesList[x]] = true
 				end
 			end
+			SkuCore.TalentTempFlag = false
 		end)
 
 
@@ -3555,10 +3522,22 @@ function SkuCore:PLAYER_ENTERING_WORLD(...)
 
 	C_Timer.After(6, function()
 		if InCombatLockdown() ~= true then
-			SkuCoreRefreshActionBars()
+			TRAINER_FILTER_AVAILABLE = 1 
+			TRAINER_FILTER_UNAVAILABLE = 0 
+			TRAINER_FILTER_USED = 0
+			SetActionBarToggles(1,1,1,1,1) 
+			
+			--[[
+			SHOW_MULTI_ACTIONBAR_1 = 1 
+			SHOW_MULTI_ACTIONBAR_2 = 1 
+			SHOW_MULTI_ACTIONBAR_3 = 1 
+			SHOW_MULTI_ACTIONBAR_4 = 1 
+			]]
+			MultiActionBar_Update() 
+			UIParent_ManageFramePositions() 
 			C_CVar.SetCVar("instantQuestText", "1")
 			C_CVar.SetCVar("autoLootDefault", "1")
-			if not Sku.isForever then C_CVar.SetCVar("alwaysShowActionBars", "1") end
+			C_CVar.SetCVar("alwaysShowActionBars", "1")
 			C_CVar.SetCVar("cameraSmoothStyle", "2")
 			C_CVar.SetCVar("removeChatDelay", "1")
 
@@ -4552,9 +4531,10 @@ end
 -- historically the in-combat mirror worked only AFTER the player had manually opened the
 -- bags / character sheet once that session -- the first combat had nothing to /use. These
 -- primers build the trees up front so the FIRST combat already works. They read live data
--- (bags via the Container API, gear via the PaperDoll widgets) -- no menu,
+-- (bags via the Container API, gear via the always-present PaperDoll widgets) -- no menu,
 -- no voice -- and are out-of-combat only (combat staging is the separate REGEN_DISABLED
--- step).
+-- step). This is the same "warm the data on load" convention as the CraftFrame /
+-- WorldMapFrame Show()/Hide() primes in PLAYER_LOGIN / PLAYER_ENTERING_WORLD.
 ---------------------------------------------------------------------------------------------------------------------------------------
 -- Bag tree only: Build_BagsFrame is fully Container-API driven (no bag needs to be open),
 -- so this is a cheap, side-effect-free refresh of combatBagTree/combatBagOrder. Used both
@@ -4567,15 +4547,10 @@ end
 
 -- Both trees. The character-slot map is fixed for the whole session (gear order can't
 -- reshuffle the menu), so it only needs priming once, at login. Build_CharacterFrame reads
--- the PaperDoll widgets and captures the slot list in exact menu order; IterateChildren
--- takes only VISIBLE widgets, so the CharacterFrame is shown for that one build and hidden
--- again. This is the only window Sku still opens silently at login. Show/HideUIPanel,
--- not :Show()/:Hide(): the panel manager hands the
--- job to Blizzard's forbidden FramePositionDelegate, so the frame's own OnShow/OnHide run as
--- Blizzard code. A direct :Show() runs them as Sku code; on Forever that OnShow compares the
--- secret health/mana maxima of the player frame bars (TextStatusBar error) and writes their
--- showNumeric/lockShow fields, which taints every later player frame update.
--- _suppressGenericFrameHooks keeps that silent Show/Hide from running
+-- the always-present PaperDoll widgets and captures the slot list in exact menu order;
+-- realise the CharacterFrame for a single frame first (matching the WorldMapFrame/CraftFrame
+-- login-prime convention) so its widgets and the gear-manager toggle initialise cleanly,
+-- then hide it again. _suppressGenericFrameHooks keeps that silent Show/Hide from running
 -- GENERIC_OnOpen/OnClose (no CheckFrames, no menu pop, no voice); it is always cleared,
 -- even if the build errors, so a hiccup can never wedge the frame hooks off.
 function SkuCore:PrimeCombatMirrors()
@@ -4585,20 +4560,29 @@ function SkuCore:PrimeCombatMirrors()
 	if tCf then
 		local tWasShown = tCf:IsShown()
 		SkuCore._suppressGenericFrameHooks = true
-		local tOk, tErr = pcall(function()
-			if not tWasShown then ShowUIPanel(tCf) end
+		pcall(function()
+			if not tWasShown then tCf:Show() end
 			SkuCore:Build_CharacterFrame({})
+			if not tWasShown then tCf:Hide() end
 		end)
-		if not tOk then dprint("PrimeCombatMirrors: character frame build failed", tErr) end
-		-- Outside the pcall: when the build throws, the frame must still be hidden, otherwise it stays open as a
-		-- ghost window and the menu asks which window to read.
-		if not tWasShown then HideUIPanel(tCf) end
 		SkuCore._suppressGenericFrameHooks = false
 	else
-		local tOk, tErr = pcall(function() SkuCore:Build_CharacterFrame({}) end)
-		if not tOk then dprint("PrimeCombatMirrors: character frame build failed", tErr) end
+		pcall(function() SkuCore:Build_CharacterFrame({}) end)
 	end
 	dprint("PrimeCombatMirrors", SkuCore.combatBagTree and #SkuCore.combatBagTree or -1, SkuCore.combatCharTree and #SkuCore.combatCharTree or -1)
+end
+
+---------------------------------------------------------------------------------------------------------------------------------------
+function SkuCore:TALENTFRAME_OnOpen(self)
+	--dprint("TALENTFRAME_OnOpen", self)
+	SkuCore:CheckFrames()
+	SkuOptions:StopSounds(5)
+end
+
+---------------------------------------------------------------------------------------------------------------------------------------
+function SkuCore:TALENTFRAME_OnClose(self)
+	SkuCore:CheckFrames()
+	SkuOptions:StopSounds(5)
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
@@ -4722,13 +4706,10 @@ local friendlyFrameNames = {
 	--["BagnonInventoryFrame1"] = L["Bagnon Taschen"],
 	["SpellBookFrame"] = L["Spellbook"],
 	["PlayerTalentFrame"] = L["Talents"],
-	["PlayerSpellsFrame"] = Sku.isForever and function() return SkuCore:PlayerSpellsFrameName() end or L["Talents"],
-	["LegacySystemFrame"] = L["Legacy"],
 	["RolePollPopup"] = L["Role Poll"],
 	-- ["PVEFrame"]/["LFGParentFrame"] entfernt (Dungeon-Browser wird neu aufgebaut)
 	["ItemSocketingFrame"] = L["Sockeln"],
 	["FriendsFrame"] = L["Social"],
-	["SocialUIFrame"] = L["Social"],
 	["TradeFrame"] = L["Trade"],
 	--["GameMenuFrame"] = L["Game Menu"],
 	--["MainMenuBar"] = "",
@@ -4739,20 +4720,9 @@ local friendlyFrameNames = {
 	["BankFrame"] = L["Bank"],
 	["GuildBankFrame"] = L["Guild Bank"],
 	["TradeSkillFrame"] = L["Trade skill"],
-	["ProfessionsFrame"] = L["Trade skill"],
 	["ReadyCheckFrame"] = L["Bereitschaft check"],
-	-- Not GUILD_INVITATION: on Forever that is the window's middle line ("lädt Euch in die Gilde ein:"),
-	-- which the frame scrape reads anyway.
-	["GuildInviteFrame"] = L["Guild invitation"],
 	[""] = "",
 }
--- A window whose name follows its content has a function as its name (PlayerSpellsFrame on Forever: talent window and
--- spellbook in one frame).
-local function tFriendlyFrameName(aFrameName)
-	local tName = friendlyFrameNames[aFrameName]
-	if type(tName) == "function" then return tName() end
-	return tName
-end
 --[[
 local containerFrames = {
 	["BagnonInventoryFrame1"] = "BagnonInventoryFrame1",
@@ -5134,7 +5104,7 @@ function SkuCore:IterateChildren(t, tab)
 									end
 									--if there are childs but no text > try to find the best/friendly name via the frame name
 									if tResults[fName].textFirstLine == "" and tResults[fName].textFull == "" and #tResults[fName].childs > 0 then
-										local tText = tFriendlyFrameName(fName) or ""
+										local tText = friendlyFrameNames[fName] or ""
 										if tText == "" then
 											for i, v in pairs(friendlyFrameNamesParts) do
 												if string.find(fName, i) then
@@ -5305,18 +5275,24 @@ function SkuCore:CheckFrames(aForceLocalRoot, aDontClose, aQuiet)
 		SkuCore.GossipList = {}
 		local tOpenFrames = {}
 
-		-- Combat character mirror (C key, combatMenuKeys.lua CSYNC): the pane stays open for the
-		-- rest of the fight once the mirror opened it. Once we LEAVE the char mirror
-		-- (combatCharForceOpen cleared on SYNC/ANCHOR/ESC/leave) it must not count as an open
-		-- window -- otherwise it forces the "pick one" Local-root branch, breaking bag/trade
-		-- auto-descend. It is skipped here instead of hidden: in combat only secure code may
-		-- hide a UI panel, and a direct :Hide() runs its OnHide as Sku code (taints the player
-		-- frame bars on Forever, see SkuCore:PrimeCombatMirrors). CombatMenuKeysClear closes it
-		-- at combat end.
-		local tSkipChar = InCombatLockdown() and Sku and not Sku.combatCharForceOpen
+		-- Combat character mirror (C key): CharacterFrame is UIPanel-managed, so
+		-- ToggleCharacter/ShowUIPanel SILENTLY DEFERS in combat (never shows). The CSYNC route
+		-- instead does a direct CharacterFrame:Show() (not panel-managed -> works in combat,
+		-- same as the login PrimeCombatMirrors), which makes the slot buttons visible so the
+		-- visibility-gated IterateChildren (below, ~3218) can read them. But once we LEAVE the
+		-- char mirror (combatCharForceOpen cleared on SYNC/ANCHOR/ESC/leave), that manually
+		-- shown frame must be hidden again -- otherwise it counts as a second open window and
+		-- forces the "pick one" Local-root branch, breaking bag/trade auto-descend. Hide it
+		-- here, before collecting, so this is the single chokepoint for both directions.
+		if InCombatLockdown() and Sku then
+			local tCf = _G["CharacterFrame"]
+			if not Sku.combatCharForceOpen and tCf and tCf:IsShown() then
+				pcall(function() tCf:Hide() end)
+			end
+		end
 
 		for i, v in pairs(SkuCore.interactFramesList) do
-			if _G[v] and not (tSkipChar and v == "CharacterFrame") then
+			if _G[v] then
 				if _G[v]:IsVisible() == true then
 					table.insert(tOpenFrames, v)
 				end
@@ -5387,7 +5363,7 @@ function SkuCore:CheckFrames(aForceLocalRoot, aDontClose, aQuiet)
 					RoC = "Child",
 					type = "Frame",
 					obj = _G[tOpenFrames[x]],
-					textFirstLine = tFriendlyFrameName(tOpenFrames[x]) or tOpenFrames[x],
+					textFirstLine = friendlyFrameNames[tOpenFrames[x]] or tOpenFrames[x],
 					textFull = "",
 					childs = {},
 					}
@@ -5449,8 +5425,8 @@ function SkuCore:CheckFrames(aForceLocalRoot, aDontClose, aQuiet)
 			-- pending prompt reachable -> never navigate/open the menu (see above).
 			-- An explicit aForceLocalRoot is a deliberate caller request and still wins.
 			if tBread and aForceLocalRoot ~= true and tFlag == false and tPendingOnly ~= true then
-				for i in pairs(friendlyFrameNames) do
-					if tFriendlyFrameName(i) == tFirstFrame then
+				for i, v in pairs(friendlyFrameNames) do
+					if v == tFirstFrame then
 						if _G[i] then
 							if _G[i]:IsVisible() then
 								-- [43.9] ONE silent resolve to the remembered level. This used to

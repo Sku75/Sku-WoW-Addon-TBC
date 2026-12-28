@@ -5,10 +5,6 @@
 -- Set: ..." erweitert.
 ---------------------------------------------------------------------------------------------------------------------------------------
 local L = Sku.L
-local GetContainerItemLink = Sku.Compat.GetContainerItemLink
-local GetContainerNumSlots = Sku.Compat.GetContainerNumSlots
-local GetItemInfo = Sku.Compat.GetItemInfo
-local PickupContainerItem = Sku.Compat.PickupContainerItem
 local _G = _G
 
 SkuCore = SkuCore or LibStub("AceAddon-3.0"):NewAddon("SkuCore", "AceConsole-3.0", "AceEvent-3.0")
@@ -95,10 +91,10 @@ local function tFindItemByString(aTargetItemString, aSkipBag, aSkipSlot)
    if not aTargetItemString then return nil end
    -- Zuerst Taschen
    for bag = 0, 4 do
-      local n = GetContainerNumSlots and GetContainerNumSlots(bag) or 0
+      local n = _G.GetContainerNumSlots and _G.GetContainerNumSlots(bag) or 0
       for slot = 1, n do
          if not (aSkipBag == bag and aSkipSlot == slot) then
-            local link = GetContainerItemLink and GetContainerItemLink(bag, slot)
+            local link = _G.GetContainerItemLink and _G.GetContainerItemLink(bag, slot)
             local cs = tCanonicalItemString(link)
             if cs == aTargetItemString then
                return { kind = "bag", bag = bag, slot = slot }
@@ -212,8 +208,8 @@ local function tClearCursor()
 end
 
 local function tPickupBag(bag, slot)
-   if PickupContainerItem then
-      pcall(PickupContainerItem, bag, slot)
+   if _G.PickupContainerItem then
+      pcall(_G.PickupContainerItem, bag, slot)
    elseif _G.C_Container and _G.C_Container.PickupContainerItem then
       pcall(_G.C_Container.PickupContainerItem, bag, slot)
    end
@@ -304,7 +300,7 @@ function M:Equip(aName)
    local function isTwoHandWeapon(itemString)
       if not itemString then return false end
       local _, _, _, _, _, _, subType, _, equipLoc =
-         GetItemInfo and GetItemInfo(itemString)
+         _G.GetItemInfo and _G.GetItemInfo(itemString)
       if equipLoc == "INVTYPE_2HWEAPON"
          or equipLoc == "INVTYPE_RANGED"
          or equipLoc == "INVTYPE_RANGEDRIGHT" then
@@ -333,9 +329,9 @@ function M:Equip(aName)
             tPickupInv(17)
             -- ablegen in erstem freien Tasche-Slot
             for bag = 0, 4 do
-               local n = GetContainerNumSlots and GetContainerNumSlots(bag) or 0
+               local n = _G.GetContainerNumSlots and _G.GetContainerNumSlots(bag) or 0
                for slot = 1, n do
-                  local link = GetContainerItemLink and GetContainerItemLink(bag, slot)
+                  local link = _G.GetContainerItemLink and _G.GetContainerItemLink(bag, slot)
                   if not link then
                      tPickupBag(bag, slot)
                      break
@@ -464,25 +460,12 @@ local function tAppendSetLine(tooltip)
    -- mitten im Item"). AddLine resized den Tooltip selbst.
 end
 
-local tPostCallAdded = false
 local function tHookTooltips()
    local function hook(tt)
       if not tt or tt._skuSetHooked then return end
       tt._skuSetHooked = true
-      -- Forever has no OnTooltipSetItem script (HookScript throws); item tooltips
-      -- reach the post call below instead.
-      if not Sku.isForever then
-         tt:HookScript("OnTooltipSetItem", function(self) tAppendSetLine(self) end)
-      end
+      tt:HookScript("OnTooltipSetItem", function(self) tAppendSetLine(self) end)
       tt:HookScript("OnTooltipCleared", function(self) self._skuSetLineAdded = nil end)
-   end
-   if Sku.isForever and not tPostCallAdded then
-      tPostCallAdded = true
-      TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt)
-         if tt == _G.GameTooltip or tt == _G.ItemRefTooltip or tt == _G.ShoppingTooltip1 or tt == _G.ShoppingTooltip2 then
-            tAppendSetLine(tt)
-         end
-      end)
    end
    hook(_G.GameTooltip)
    hook(_G.ItemRefTooltip)

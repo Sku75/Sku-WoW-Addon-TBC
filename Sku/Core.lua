@@ -1,18 +1,12 @@
 ﻿---@diagnostic disable: undefined-field, undefined-doc-name, undefined-doc-param
 
 
--- C_Engraving (Season of Discovery rune sockets) does not exist on every
--- client (e.g. WoW Forever/Camelot). Without this guard the override below
--- throws at file scope, before Sku = {} runs, which leaves the Sku global
--- nil for every other file in the addon.
-if C_Engraving and C_Engraving.IsInventorySlotEngravable then
-	local oIsInventorySlotEngravable = C_Engraving.IsInventorySlotEngravable
-	C_Engraving.IsInventorySlotEngravable = function(containerIndex, slotIndex)
-		if containerIndex >= 0 then
-			return oIsInventorySlotEngravable(containerIndex, slotIndex) --bool
-		else
-			return false
-		end
+local oIsInventorySlotEngravable = C_Engraving.IsInventorySlotEngravable
+C_Engraving.IsInventorySlotEngravable = function(containerIndex, slotIndex)
+	if containerIndex >= 0 then
+		return oIsInventorySlotEngravable(containerIndex, slotIndex) --bool
+	else
+		return false
 	end
 end
 
@@ -29,68 +23,6 @@ local ADDON_NAME, ns = ...
 ns = ns or {}
 
 Sku = {}
-
--- WoW Forever: inside instances UnitGUID/UnitName return "secret" values for other units. Comparing
--- them, using them as table keys or concatenating them throws an error. These helpers return nil instead.
-function Sku.IsSecret(aValue)
-	return _G.issecretvalue ~= nil and _G.issecretvalue(aValue) == true
-end
--- A table whose CONTENTS are secret is not a secret value itself (issecretvalue says false), but
--- reading its fields yields secrets, e.g. C_LFGList.GetSearchResultInfo in chat messaging lockdown.
-function Sku.IsSecretTable(aTable)
-	return _G.issecrettable ~= nil and _G.issecrettable(aTable) == true
-end
-function Sku.SafeGUID(aUnit)
-	local tGuid = UnitGUID(aUnit)
-	if tGuid ~= nil and Sku.IsSecret(tGuid) then return nil end
-	return tGuid
-end
--- Clients without secret values (Anniversary, Era) call the plain API: SafeGUID runs on the per-tick
--- combat paths (aqCombat). Not done for SafeName: UnitName returns a second value (realm).
-if not _G.issecretvalue then
-	Sku.SafeGUID = UnitGUID
-end
-function Sku.SafeName(aUnit)
-	local tName = UnitName(aUnit)
-	if tName ~= nil and Sku.IsSecret(tName) then return nil end
-	return tName
-end
--- Health or power of a unit as a whole percent. nil when the unit has no such pool or the client
--- hides the numbers (WoW Forever: secret values cannot be compared or divided).
-function Sku.UnitHealthPercent(aUnit)
-	local tMax = UnitHealthMax(aUnit)
-	if not tMax or Sku.IsSecret(tMax) or tMax <= 0 then return nil end
-	local tCur = UnitHealth(aUnit)
-	if Sku.IsSecret(tCur) then return nil end
-	return math.floor(tCur / (tMax / 100))
-end
-function Sku.UnitPowerPercent(aUnit, aPowerIndex)
-	local tMax = UnitPowerMax(aUnit, aPowerIndex)
-	if not tMax or Sku.IsSecret(tMax) or tMax <= 0 then return nil end
-	local tCur = UnitPower(aUnit, aPowerIndex)
-	if Sku.IsSecret(tCur) then return nil end
-	return math.floor(tCur / (tMax / 100))
-end
--- GetUnitSpeed, or nil while the client hides it (WoW Forever: secret while unit stats are
--- restricted, e.g. in combat). Every caller decides what "speed unknown" means for it.
-function Sku.UnitSpeed(aUnit)
-	local tCurrent, tRun, tFlight, tSwim = GetUnitSpeed(aUnit)
-	if Sku.IsSecret(tCurrent) then return nil end
-	return tCurrent, tRun, tFlight, tSwim
-end
-if not _G.issecretvalue then
-	Sku.UnitSpeed = GetUnitSpeed
-end
--- Whether this client knows a WoW event. RegisterEvent throws on an unknown one (WoW Forever
--- dropped several, e.g. TRADE_SKILL_UPDATE and the old AUCTION_* list events), and the throw
--- aborts the rest of the calling function. A skipped event leaves a line in SkuDebugLog.
-function Sku.IsEventValid(aEventName)
-	if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(aEventName) then
-		return true
-	end
-	dprint("event unknown on this client, skipped:", aEventName)
-	return false
-end
 Sku.ns = ns
 Sku.L = LibStub("AceLocale-3.0"):GetLocale("Sku", false)
 Sku.Loc = Sku.L["locale"]
@@ -273,8 +205,6 @@ Sku.testMode = false
 ---------------------------------------------------------------------------------------------------------------------------------------
 -- tmp fixes for 11404 ptr
 Sku.toc = select(4, GetBuildInfo())
--- WoW Forever ("Camelot", Blizzard's own new Classic client): Interface 16xxx.
-Sku.isForever = (Sku.toc >= 16000 and Sku.toc < 17000)
 if Sku.toc >= 20505 then
 	Sku.isTBC = true
 end
@@ -286,10 +216,38 @@ end
 -- is ever absent. Gate any TBC-content-only feature (e.g. gem socketing) on this.
 Sku.isEra = ((WOW_PROJECT_ID ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CLASSIC) or (Sku.toc > 0 and Sku.toc < 20000)) and true or false
 
+if Sku.toc > 11403 then
+	PickupContainerItem = C_Container.PickupContainerItem
+	GetContainerNumSlots = C_Container.GetContainerNumSlots
+	GetContainerNumFreeSlots = C_Container.GetContainerNumFreeSlots
+	UseContainerItem = C_Container.UseContainerItem
+	GetContainerItemID = C_Container.GetContainerItemID
+	GetItemCooldown = C_Container.GetItemCooldown
+	GetContainerItemQuestInfo = function(bag, slot)
+		local t = C_Container.GetContainerItemQuestInfo(bag, slot)
+		return t.isQuestItem
+	end
+	GetContainerItemInfo = function(bag, slot)
+		slot = slot or 0
+		local t = C_Container.GetContainerItemInfo(bag, slot)
+		if not t then
+			return
+		end		
+		return t.iconFileID, t.stackCount, t.isLocked, t.quality, t.isReadable, t.hasLoot, t.hyperlink, t.isFiltered, t.hasNoValue, t.itemID, t.isBound
+	end
+	SocketContainerItem = C_Container.SocketContainerItem
+	SplitContainerItem = C_Container.SplitContainerItem
+	GetContainerItemLink = C_Container.GetContainerItemLink
+	GetContainerItemCooldown = C_Container.GetContainerItemCooldown
+
+	SetTracking = C_Minimap.SetTracking
+	GetTrackingInfo = C_Minimap.GetTrackingInfo
+	GetNumTrackingTypes = C_Minimap.GetNumTrackingTypes
+end
 ---------------------------------------------------------------------------------------------------------------------------------------
 
 Sku.IsEraSoD = false
-if C_Engraving and C_Engraving.IsEngravingEnabled and C_Engraving.IsEngravingEnabled() == true then
+if C_Engraving.IsEngravingEnabled() == true then
 	Sku.IsEraSoD = true
 end
 
@@ -348,7 +306,6 @@ local DEBUGLOG_FORMAT = 2          -- 1 = {seq=,t=,msg=} tables, 2 = "seq|t|msg"
 -- serialised one level deep (k=v, ...) so the log stays informative without
 -- the cost/size of a deep walk; nested tables collapse to "{...}".
 local function tDebugArg(aVal)
-	if Sku.IsSecret(aVal) then return "<secret>" end
 	if type(aVal) ~= "table" then
 		return tostring(aVal)
 	end
@@ -359,7 +316,6 @@ local function tDebugArg(aVal)
 			tParts[#tParts + 1] = "..."
 			break
 		end
-		if Sku.IsSecret(v) then v = "<secret>" end
 		local tv = type(v)
 		if tv == "table" then
 			v = "{...}"
@@ -368,7 +324,7 @@ local function tDebugArg(aVal)
 		else
 			v = tostring(v)
 		end
-		tParts[#tParts + 1] = (Sku.IsSecret(k) and "<secret>" or tostring(k)) .. "=" .. tostring(v)
+		tParts[#tParts + 1] = tostring(k) .. "=" .. v
 	end
 	return "{" .. table.concat(tParts, ", ") .. "}"
 end
@@ -611,7 +567,7 @@ SlashCmdList["SKUDEBUG"] = function(aMsg)
 			local tStart = debugprofilestop()
 			while tPos <= #tIds do
 				local tId = tIds[tPos]
-				local tOk, tName = pcall(Sku.Compat.GetSpellInfo, tId)
+				local tOk, tName = pcall(GetSpellInfo, tId)
 				if tOk and type(tName) == "string" and tName ~= "" then
 					tOut.names[tId] = tName
 					tFound = tFound + 1
@@ -1417,7 +1373,7 @@ local function tSkuCollisionProbeStart(aSeconds)
 	if tDuration < 3 then tDuration = 3 elseif tDuration > 30 then tDuration = 30 end
 
 	local _, tInstType = IsInInstance()
-	local cur, run = Sku.UnitSpeed("player")
+	local cur, run = GetUnitSpeed("player")
 	local pa, pb = tSkuFollowProbePos("player")   -- reuse the follow probe's UnitPosition helper
 
 	dprint("=== SkuCollisionProbe START ===")
@@ -1444,7 +1400,7 @@ local function tSkuCollisionProbeStart(aSeconds)
 		if tAcc < 0.15 then return end
 		tAcc = 0
 		tN = tN + 1
-		local ccur, crun = Sku.UnitSpeed("player")
+		local ccur, crun = GetUnitSpeed("player")
 		local tRatio = (crun and crun > 0) and (ccur / crun) or nil
 		local tIntent, tKeys = tSkuCollisionProbeIntent()
 		local cpa, cpb = tSkuFollowProbePos("player")

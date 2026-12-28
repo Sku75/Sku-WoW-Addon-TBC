@@ -68,22 +68,20 @@ end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
 function SkuMob:OutputTargetHealth(aForce)
-	if Sku.SafeGUID("target") then
+	if UnitGUID("target") then
 		if UnitCanAttack("player","target") ~= false then
 			if aForce then
 				SkuMobDB.lastAudioQ = ""
 			end
 
-			-- Forever hides the target's health: nothing to announce then
-			local hp = Sku.UnitHealthPercent("target")
-			if not hp then return end
+			local hp = math.floor(UnitHealth("target") / (UnitHealthMax("target") / 100))
 			local hpPer = math.floor(((hp / 10)) + 1) * 10
 			if (hpPer < 100 and hpPer > 0) or aForce then
 				if hpPer > 100 then hpPer = 100 end
 				if hpPer < 10 then hpPer = 0 end
 				if hp == 0 then hpPer = 0 end
 
-				if (Sku.SafeGUID("target") ~= SkuMobDB.lastTargetGuid) then
+				if (UnitGUID("target") ~= SkuMobDB.lastTargetGuid) then
 					SkuMobDB.nextAudioQ = hpPer--SkuMobDB.soundFiles[hpPer]
 				end
 				
@@ -92,7 +90,7 @@ function SkuMob:OutputTargetHealth(aForce)
 				end
 				
 				if SkuMobDB.nextAudioQ ~= "" then
-					if (SkuMobDB.nextAudioQ ~= SkuMobDB.lastAudioQ) or (Sku.SafeGUID("target") ~= SkuMobDB.lastTargetGuid) then
+					if (SkuMobDB.nextAudioQ ~= SkuMobDB.lastAudioQ) or (UnitGUID("target") ~= SkuMobDB.lastTargetGuid) then
 						SkuOptions.Voice:OutputString(SkuMobDB.nextAudioQ, false, false, 0.3)
 						SkuMobDB.lastAudioQ = SkuMobDB.nextAudioQ
 						SkuMobDB.nextAudioQ = ""
@@ -100,7 +98,7 @@ function SkuMob:OutputTargetHealth(aForce)
 				end
 			end
 				
-			SkuMobDB.lastTargetGuid = Sku.SafeGUID("target")
+			SkuMobDB.lastTargetGuid = UnitGUID("target")
 		end
 	else
 		SkuMobDB.lastTargetGuid = 0
@@ -369,21 +367,20 @@ end
 local tLastSoftEnemyGuid
 function SkuMob:PLAYER_SOFT_ENEMY_CHANGED(arg1, arg2, arg3)
 	tSoftTrace("enemy", "softenemy", arg2, arg3)
-	-- UnitExists, not the GUID: a GUID Forever hides is nil too, and that is not "no target"
-	if not UnitExists("softenemy") then
+	if not UnitGUID("softenemy") then
 		if SkuOptions.db.profile["SkuOptions"].softTargeting.enemy.soundNoTarget ~= " " then
-			if Sku.SafeGUID("softenemy") ~= tLastSoftEnemyGuid then
+			if UnitGUID("softenemy") ~= tLastSoftEnemyGuid then
 				SkuOptions.Voice:OutputString(SkuOptions.db.profile["SkuOptions"].softTargeting.enemy.soundNoTarget, true, true, 0.3, true)
 			end
 		end
-		tLastSoftEnemyGuid = Sku.SafeGUID("softenemy")
+		tLastSoftEnemyGuid = UnitGUID("softenemy")
 		return
 	end
 	if SkuOptions.db.profile["SkuOptions"].softTargeting.enemy.enabled ~= true then
 		return
 	end
 
-	if Sku.SafeGUID("softenemy") ~= Sku.SafeGUID("target") then
+	if UnitGUID("softenemy") ~= UnitGUID("target") then
 		if SkuOptions.db.profile["SkuOptions"].softTargeting.enemy.forPlayers == false and (UnitIsPlayer("softenemy") == true and UnitIsEnemy("player", "softenemy") == true) then
 			return
 		end
@@ -403,16 +400,16 @@ function SkuMob:PLAYER_SOFT_ENEMY_CHANGED(arg1, arg2, arg3)
 			end
 		end
 	end
-	tLastSoftEnemyGuid = Sku.SafeGUID("softenemy")
+	tLastSoftEnemyGuid = UnitGUID("softenemy")
 end
 ---------------------------------------------------------------------------------------------------------------------------------------
 function SkuMob:PLAYER_SOFT_FRIEND_CHANGED(aEvent, aGuid, aNewGuid)
 	tSoftTrace("friend", "softfriend", aGuid, aNewGuid)
-	if not Sku.SafeGUID("softfriend") then
+	if not UnitGUID("softfriend") then
 		return
 	end
 
-	if Sku.SafeGUID("softfriend") ~= Sku.SafeGUID("target") then
+	if UnitGUID("softfriend") ~= UnitGUID("target") then
 		if SkuOptions.db.profile["SkuOptions"].softTargeting.friend.forPlayers == false and (UnitIsPlayer("softfriend") == true and UnitIsFriend("player", "softfriend") == true) then
 			return
 		end
@@ -430,14 +427,14 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------------
 function SkuMob:PLAYER_SOFT_INTERACT_CHANGED(aEvent, aGuid, aNewGuid)
 	tSoftTrace("interact", "softinteract", aGuid, aNewGuid)
-	if not Sku.SafeGUID("softinteract") then
+	if not UnitGUID("softinteract") then
 		return
 	end
 
 	if SkuOptions.db.profile["SkuOptions"].softTargeting.interact.enabled ~= true then
 		return
 	end
-	if Sku.SafeGUID("softinteract") ~= Sku.SafeGUID("target") then
+	if UnitGUID("softinteract") ~= UnitGUID("target") then
 		--print("SkuMob:PLAYER_SOFT_INTERACT_CHANGED(aEvent, ", aGuid, UnitGUID("softinteract"))
 		if ((SkuOptions.db.profile["SkuOptions"].softTargeting.interact.soundfor == 2 and UnitExists("softinteract") == false) 
 			or (
@@ -459,14 +456,11 @@ function SkuMob:PLAYER_SOFT_INTERACT_CHANGED(aEvent, aGuid, aNewGuid)
 				local tName = UnitName("softinteract")
 				if tName then
 					C_Timer.After(0.1, function()
-						-- no readable health (no pool, or hidden on Forever): dead only by its flag, else alive
-						local hp = Sku.UnitHealthPercent("softinteract") or (UnitIsDead("softinteract") and 0 or 100)
-						-- An enemy's name is a secret value in a Forever instance (e.g. a corpse to loot); its GUID is a
-						-- different restriction and can stay readable, so this point is reached. A secret cannot be
-						-- concatenated or queued, it goes through SpeakSecretText.
-						if Sku.IsSecret(tName) then
-							SkuOptions.Voice:SpeakSecretText(hp == 0 and (L["dead"].." %s") or "%s", tName)
-						elseif hp == 0 then
+						local hp = math.floor(UnitHealth("softinteract") / (UnitHealthMax("softinteract") / 100))
+						if UnitHealthMax("softinteract") == 0 then
+							hp = 100
+						end
+						if hp == 0 then
 							SkuOptions.Voice:OutputStringBTtts(L["dead"].." "..tName, true, true, 0.2, true, nil, nil, 2)
 						else
 							SkuOptions.Voice:OutputStringBTtts(tName, true, true, 0.2, true, nil, nil, 2)
@@ -542,13 +536,12 @@ function SkuMob:PLAYER_TARGET_CHANGED(event, aUnitId)
 			tIsPlayerControled = true
 			noSubText = true
 		end
-		-- UnitIsUnit instead of comparing names: an enemy's name is a secret value in a Forever instance.
-		if UnitIsUnit("pet", aUnitId) then
+		if UnitExists("pet") and (GetUnitName("pet", false) == GetUnitName(aUnitId, false)) then
 			tUnitName = SkuMob:GetTtsAwareUnitName(aUnitId)--L["dein begleiter"]
 			tIsPlayerControled = true
 			noSubText = true
 		end
-		if UnitIsUnit("player", aUnitId) then
+		if GetUnitName(aUnitId, false) == GetUnitName("player", false) then
 			tUnitName = SkuMob:GetTtsAwareUnitName(aUnitId)--L["du selbst"]
 			tIsPlayerControled = true
 			noSubText = true
@@ -638,9 +631,7 @@ function SkuMob:PLAYER_TARGET_CHANGED(event, aUnitId)
 		-- no target at all, or a stranger -- comes back as "", which used to match
 		-- the "" key in tRosterNames and flag EVERY target as in combat.
 		local name, realm = SkuMob:GetTtsAwareUnitName("targettarget")
-		-- An enemy's name is a secret value in a Forever instance: it cannot be compared or used as a key. Skipping it
-		-- loses nothing: group members' names stay readable, so a secret name is never one of tRosterNames.
-		if name and not Sku.IsSecret(name) and name ~= "" then
+		if name and name ~= "" then
 			if tRosterNames[name] then
 				status = true
 			end
@@ -667,7 +658,7 @@ function SkuMob:PLAYER_TARGET_CHANGED(event, aUnitId)
 			end
 		end
 		
-		local tUnitGUID = Sku.SafeGUID(aUnitId)
+		local tUnitGUID = UnitGUID(aUnitId)
 		--sku raid target
 		if tRaidtarget == nil or tRaidtarget == "" then
 			if SkuCore.aqCombat:aqCombatGetSkuRaidTarget(tUnitGUID) ~= nil then
@@ -703,7 +694,7 @@ function SkuMob:PLAYER_TARGET_CHANGED(event, aUnitId)
 			end
 		end
 
-		local hp = Sku.UnitHealthPercent(aUnitId) or (UnitIsDead(aUnitId) and 0 or nil)
+		local hp = math.floor(UnitHealth(aUnitId) / (UnitHealthMax(aUnitId) / 100))
 
 		if aUnitId == "softinteract" then
 			if UnitExists("softinteract") == false then
@@ -719,17 +710,13 @@ function SkuMob:PLAYER_TARGET_CHANGED(event, aUnitId)
 		local tOutputString = ""
 		local tOutputStringB = ""
 
-		-- An enemy's name is a secret value in a Forever instance. It cannot go into the recorded-words path, so the
-		-- line is built with a marker in its place and spoken at the end through SkuVoice:SpeakSecretText.
-		local tNameSecret = tUnitName ~= nil and Sku.IsSecret(tUnitName)
-		local tNameOut = tNameSecret and "\1" or tUnitName
 
 		if tUnitName then
 			if hp == 0 then
 				if tIsPlayerControled == false or SkuSettings:Sub("SkuMob").vocalizePlayerNamePlaceholdersSkuTts == true then
-					tOutputString = tRaidTargetString.." "..L["dead"].." "..tNameOut
+					tOutputString = tRaidTargetString.." "..L["dead"].." "..tUnitName
 				else
-					tOutputStringB = tRaidTargetString.." "..L["dead"].." "..tNameOut
+					tOutputStringB = tRaidTargetString.." "..L["dead"].." "..tUnitName
 				end
 			else
 				if tRaidTargetString ~= "" and SkuSettings:Sub("SkuMob").vocalizeRaidTargetOnly == true then
@@ -740,9 +727,9 @@ function SkuMob:PLAYER_TARGET_CHANGED(event, aUnitId)
 					end
 				else
 					if tIsPlayerControled == false  or SkuSettings:Sub("SkuMob").vocalizePlayerNamePlaceholdersSkuTts == true then
-						tOutputString = tOutputString.." "..tRaidTargetString..tReactionText..tCombatText..tNameOut
+						tOutputString = tOutputString.." "..tRaidTargetString..tReactionText..tCombatText..tUnitName
 					else
-						tOutputStringB = tOutputStringB.." "..tRaidTargetString..tReactionText..tCombatText..tNameOut
+						tOutputStringB = tOutputStringB.." "..tRaidTargetString..tReactionText..tCombatText..tUnitName
 					end
 				end
 			end
@@ -795,10 +782,7 @@ function SkuMob:PLAYER_TARGET_CHANGED(event, aUnitId)
 				local left = _G["GameTooltipTextLeft" .. 2]
 				if left then
 					local tLineTwoText = left:GetText()
-					-- An enemy's tooltip text is a secret value in a Forever instance: it cannot be compared or searched.
-					if tLineTwoText and Sku.IsSecret(tLineTwoText) then
-						dprint("SkuMob PTC: tooltip line two is secret, not spoken")
-					elseif tLineTwoText then
+					if tLineTwoText then
 						if tLineTwoText ~= "" then
 							if not string.find(tLineTwoText, L["level"]) then
 								--SkuOptions.Voice:OutputString(tLineTwoText, false, true, 0.3)
@@ -821,28 +805,12 @@ function SkuMob:PLAYER_TARGET_CHANGED(event, aUnitId)
 		-- "target announce was silent" report can be checked against the ring:
 		-- entry logged but nothing audible -> voice/queue layer; no entry at all ->
 		-- the event never fired (e.g. key press on the already-current target).
-		-- A line with the secret-name marker is plain text around it; the secret name only meets it inside
-		-- string.format. Either line can carry it, so both voice paths check (a raid-marker-only line has none).
-		local function tSpeakSecretLine(aLine)
-			local tFormat = string.gsub(aLine, "%%", "%%%%")
-			tFormat = string.gsub(tFormat, "\1", "%%s")
-			dprint("SkuMob PTC speak (secret name):", tFormat)
-			SkuOptions.Voice:SpeakSecretText(tFormat, tUnitName)
-		end
 		if tIsPlayerControled == false or SkuSettings:Sub("SkuMob").vocalizePlayerNamePlaceholdersSkuTts == true then
-			if tNameSecret and string.find(tOutputString, "\1", 1, true) then
-				tSpeakSecretLine(tOutputString)
-			else
-				dprint("SkuMob PTC speak (audio):", tOutputString)
-				SkuOptions.Voice:OutputString(tOutputString, true, true, 0.3)
-			end
+			dprint("SkuMob PTC speak (audio):", tOutputString)
+			SkuOptions.Voice:OutputString(tOutputString, true, true, 0.3)
 		else
-			if tNameSecret and string.find(tOutputStringB, "\1", 1, true) then
-				tSpeakSecretLine(tOutputStringB)
-			else
-				dprint("SkuMob PTC speak (btts):", tOutputStringB)
-				SkuOptions.Voice:OutputStringBTtts(tOutputStringB, true, true, 0.3, nil, nil, nil, 1)
-			end
+			dprint("SkuMob PTC speak (btts):", tOutputStringB)
+			SkuOptions.Voice:OutputStringBTtts(tOutputStringB, true, true, 0.3, nil, nil, nil, 1)
 		end
 
 	end)

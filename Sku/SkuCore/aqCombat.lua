@@ -1,7 +1,6 @@
 ﻿---------------------------------------------------------------------------------------------------------------------------------------
 local MODULE_NAME, MODULE_PART = "SkuCore", "aqCombat"
 local L = Sku.L
-local GetSpellInfo = Sku.Compat.GetSpellInfo
 local _G = _G
 
 local sfind = string.find
@@ -240,7 +239,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------------
 function aqCombat:aqCombatCreatureGuidToUnitId(aUnitGUID)
    for i = 1, #tUnitsToTestOnGameRaidTargets do
-      local tCreatureGUID = Sku.SafeGUID(tUnitsToTestOnGameRaidTargets[i])
+      local tCreatureGUID = UnitGUID(tUnitsToTestOnGameRaidTargets[i])
       if tCreatureGUID then
          if tCreatureGUID == aUnitGUID then
             return tUnitsToTestOnGameRaidTargets[i]
@@ -257,7 +256,7 @@ function aqCombat:aqCombatGroupGuidToUnitId(aUnitGUID)
 
    for i = 1, #tAllPartyRaidUnits do
       local tTargetUnitIdToTest = tAllPartyRaidUnits[i]
-      local tCreatureGUID = Sku.SafeGUID(tTargetUnitIdToTest)
+      local tCreatureGUID = UnitGUID(tTargetUnitIdToTest)
       if tCreatureGUID then
          if tCreatureGUID == aUnitGUID then
             return tTargetUnitIdToTest
@@ -328,10 +327,10 @@ end
 -- MAX_RAID_MEMBERS slots are scanned, so slots 26-40 are announced too. The
 -- same spoken token serves every friendly announcement via tSpokenGroupUnit.
 local function tDeathUnitToken(aUnitGUID)
-   if aUnitGUID == Sku.SafeGUID("player") then
+   if aUnitGUID == UnitGUID("player") then
       return "player", "player"
    end
-   if aUnitGUID == Sku.SafeGUID("pet") then
+   if aUnitGUID == UnitGUID("pet") then
       return "pet", "pet"
    end
 
@@ -341,8 +340,8 @@ local function tDeathUnitToken(aUnitGUID)
          local tName, _, tSubgroup = GetRaidRosterInfo(x)
          if tName and tSubgroup then
             tSubgroupCounter[tSubgroup] = (tSubgroupCounter[tSubgroup] or 0) + 1
-            local tMemberGuid = Sku.SafeGUID("raid"..x)
-            local tPetGuid = Sku.SafeGUID("raidpet"..x)
+            local tMemberGuid = UnitGUID("raid"..x)
+            local tPetGuid = UnitGUID("raidpet"..x)
             if tMemberGuid == aUnitGUID or (tPetGuid and tPetGuid == aUnitGUID) then
                local tNumber = tDialNumberForName(tName)
                   or (tDTRaidRoster and tDTRaidRoster["raid"..x])
@@ -383,7 +382,7 @@ local function tSpokenGroupUnit(aUnitId)
    if aUnitId == nil then
       return nil
    end
-   local tSpoken = tDeathUnitToken(Sku.SafeGUID(aUnitId))
+   local tSpoken = tDeathUnitToken(UnitGUID(aUnitId))
    return tSpoken or aUnitId
 end
 
@@ -432,7 +431,7 @@ local function aqCombatCheckElite(aUnitGUID, aTargetUnitIdToTest)
       end
 
       if aTargetUnitIdToTest ~= nil  then
-         aUnitGUID = Sku.SafeGUID(aTargetUnitIdToTest)
+         aUnitGUID = UnitGUID(aTargetUnitIdToTest)
          local tUnitClassification = UnitClassification(aTargetUnitIdToTest)
          Sku.PerformanceData["aqCombatCheckElite"] = ((Sku.PerformanceData["aqCombatCheckElite"] or 0) + (debugprofilestop() - beginTime6)) / 2
 
@@ -468,7 +467,7 @@ local function aqCombatCheckElite(aUnitGUID, aTargetUnitIdToTest)
 
       local tUnitId = aqCombat:aqCombatCreatureGuidToUnitId(aUnitGUID)
       if tUnitId then
-         aUnitGUID = Sku.SafeGUID(aTargetUnitIdToTest)
+         aUnitGUID = UnitGUID(aTargetUnitIdToTest)
          local t = UnitClassification(tUnitId)
          if aUnitGUID and t then
             Sku.PerformanceData["aqCombatCheckElite2"] = ((Sku.PerformanceData["aqCombatCheckElite2"] or 0) + (debugprofilestop() - beginTime6)) / 2
@@ -491,7 +490,7 @@ function aqCombat:aqCombatIsPartyOrRaidMember(aUnitId, aUnitGUID)
    local beginTime2 = debugprofilestop()   
 
    if aUnitId then
-      local aUnitIdGuid = Sku.SafeGUID(aUnitId)
+      local aUnitIdGuid = UnitGUID(aUnitId)
 
       if not aUnitIdGuid then
          return
@@ -501,35 +500,35 @@ function aqCombat:aqCombatIsPartyOrRaidMember(aUnitId, aUnitGUID)
          return aqCombatIsPartyOrRaidMemberCache[aUnitIdGuid]
       end
       
-      if Sku.SafeGUID("player") == aUnitIdGuid then
+      if UnitGUID("player") == aUnitIdGuid then
          aqCombatIsPartyOrRaidMemberCache[aUnitIdGuid] = "player"
          Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] = ((Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] or 0) + (debugprofilestop() - beginTime2)) / 2                              
          return "player"
       end
-      if Sku.SafeGUID("pet") == aUnitIdGuid then
+      if UnitGUID("pet") == aUnitIdGuid then
          aqCombatIsPartyOrRaidMemberCache[aUnitIdGuid] = "pet"
          Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] = ((Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] or 0) + (debugprofilestop() - beginTime2)) / 2                              
          return "pet"
       end
       for x = 1, 4 do
-         if Sku.SafeGUID("party"..x) == aUnitIdGuid then
+         if UnitGUID("party"..x) == aUnitIdGuid then
             aqCombatIsPartyOrRaidMemberCache[aUnitIdGuid] = "party"..x
             Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] = ((Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] or 0) + (debugprofilestop() - beginTime2)) / 2                              
             return "party"..x
          end
-         if Sku.SafeGUID("partypet"..x) == aUnitIdGuid then
+         if UnitGUID("partypet"..x) == aUnitIdGuid then
             aqCombatIsPartyOrRaidMemberCache[aUnitIdGuid] = "partypet"..x
             Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] = ((Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] or 0) + (debugprofilestop() - beginTime2)) / 2                              
             return "partypet"..x
          end
       end
       for x = 1, 40 do
-         if Sku.SafeGUID("raid"..x) == aUnitIdGuid then
+         if UnitGUID("raid"..x) == aUnitIdGuid then
             aqCombatIsPartyOrRaidMemberCache[aUnitIdGuid] = "raid"..x
             Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] = ((Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] or 0) + (debugprofilestop() - beginTime2)) / 2                              
             return "raid"..x
          end
-         if Sku.SafeGUID("raidpet"..x) == aUnitIdGuid then
+         if UnitGUID("raidpet"..x) == aUnitIdGuid then
             aqCombatIsPartyOrRaidMemberCache[aUnitIdGuid] = "raidpet"..x
             Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] = ((Sku.PerformanceData["aqCombatIsPartyOrRaidMember"] or 0) + (debugprofilestop() - beginTime2)) / 2                              
             return "raidpet"..x
@@ -546,7 +545,7 @@ function aqCombat:aqCombatIsPartyOrRaidMember(aUnitId, aUnitGUID)
    elseif aUnitGUID then
       for q = 1, #tAllPartyRaidUnits do
          local tPartyUnitToTest = tAllPartyRaidUnits[q]
-         local tPartyGuid = Sku.SafeGUID(tPartyUnitToTest)
+         local tPartyGuid = UnitGUID(tPartyUnitToTest)
          if tPartyGuid == aUnitGUID then
             aqCombatIsPartyOrRaidMemberCache[aUnitGUID] = tPartyUnitToTest
             Sku.PerformanceData["aqCombatIsPartyOrRaidMember2"] = ((Sku.PerformanceData["aqCombatIsPartyOrRaidMember2"] or 0) + (debugprofilestop() - beginTime2)) / 2                     
@@ -567,104 +566,6 @@ local tOorIntervalTime = -2
 -- file upvalue (NOT reset in PLAYER_REGEN_ENABLED) so the final "0" after combat
 -- is still announced once threatTable is cleared.
 local tRelativeLastAnnounced = 0
-
--- WoW Forever: the number of enemies in the fight, counted from enemy nameplates (the counter WowVision uses there,
--- tested in its Forever instances). The GUID-based recount below cannot work on Forever: an enemy's GUID is secret in an
--- instance, so threatTable stays empty and the count silent. The other clients keep that recount and its known behaviour.
--- Nothing is remembered between counts: each recount starts from the plates that exist right now, and one enemy has at
--- most one plate, so no unit identity is needed. The plate's reaction, death and combat flag are never secret;
--- UnitThreatSituation between a group member and a plate was not secret in 500 answers measured on Forever 1.60.1,
--- and a secret answer is handled anyway.
-local tPlateUnits = {}
-for i = 1, 40 do tPlateUnits[i] = "nameplate"..i end
-local tPlateGroupSolo = { "player", "pet" }
-local tPlateGroupParty = { "player", "pet" }
-for i = 1, 4 do
-   tPlateGroupParty[#tPlateGroupParty + 1] = "party"..i
-   tPlateGroupParty[#tPlateGroupParty + 1] = "partypet"..i
-end
-local tPlateGroupRaid = { "player", "pet" }
-for i = 1, 40 do
-   tPlateGroupRaid[#tPlateGroupRaid + 1] = "raid"..i
-   tPlateGroupRaid[#tPlateGroupRaid + 1] = "raidpet"..i
-end
-local tPlateElite = { elite = true, rareelite = true, worldboss = true }
-
--- Hostile by reaction (4 or lower: hated to neutral), not UnitCanAttack: bosses and adds are often flagged not
--- attackable mid-fight while still in it.
-local function tPlateIsHostile(aUnit)
-   local tReaction = UnitReaction("player", aUnit)
-   return tReaction ~= nil and not Sku.IsSecret(tReaction) and tReaction <= 4
-end
-
--- A group member, you or a pet is on the enemy's threat list. A secret answer is not nil, so it still means "on the list".
-local function tPlateGroupFights(aUnit, aGroup)
-   for _, tMember in ipairs(aGroup) do
-      if UnitExists(tMember) and UnitThreatSituation(tMember, aUnit) ~= nil then
-         return true
-      end
-   end
-   return false
-end
-
--- You hold the enemy's aggro (threat status 2 or 3). A secret status cannot be compared; it counts, like a secret
--- "on the list" does.
-local function tPlateAttacksPlayer(aUnit)
-   local tStatus = UnitThreatSituation("player", aUnit)
-   if tStatus == nil then return false end
-   if Sku.IsSecret(tStatus) then return true end
-   return tStatus >= 2
-end
-
--- aMode is the relativeNumberUnitsInCombat value: 4 = attacking you, 3 = attacking you or your group, 2 = all enemies
--- in combat.
-local function tPlateCount(aMode, aEliteOnly)
-   local tGroup = (IsInRaid() and tPlateGroupRaid) or (IsInGroup() and tPlateGroupParty) or tPlateGroupSolo
-   local tCount = 0
-   for _, tUnit in ipairs(tPlateUnits) do
-      -- An enemy out of combat has an empty threat list: checking that first spares the walk over a raid for every idle plate.
-      if UnitExists(tUnit) and tPlateIsHostile(tUnit) and not UnitIsDead(tUnit) and UnitAffectingCombat(tUnit) then
-         local tCounts
-         if aMode == 4 then
-            tCounts = tPlateAttacksPlayer(tUnit)
-         elseif aMode == 3 then
-            tCounts = tPlateGroupFights(tUnit, tGroup)
-         else
-            tCounts = true
-         end
-         if tCounts and aEliteOnly then
-            tCounts = tPlateElite[UnitClassification(tUnit)] == true
-         end
-         if tCounts then
-            tCount = tCount + 1
-         end
-      end
-   end
-   return tCount
-end
-
--- A new count is spoken once it held for this long, so a plate that blinks out and back is not spoken twice.
-local tPlateSettleTime = 0.5
-local tPlateSaid, tPlatePending, tPlatePendingSince = 0, nil, nil
-
-local function tPlateRecount(aSetting, aEliteOnly)
-   local tCount = tPlateCount(aSetting.value, aEliteOnly)
-   SkuCore.inOutCombatQueue.current = tCount
-   if tCount == tPlateSaid then
-      tPlatePending = nil
-      return
-   end
-   local tNow = GetTime()
-   if tCount ~= tPlatePending then
-      tPlatePending, tPlatePendingSince = tCount, tNow
-      return
-   end
-   if tNow - tPlatePendingSince >= tPlateSettleTime then
-      dprint("aqCombat plate count:", tCount, "prev", tPlateSaid, "mode", aSetting.value)
-      tPlateSaid, tPlatePending = tCount, nil
-      SkuCoreAqCombatOutput(aSetting.voiceOutput, {number1 = tCount,}, {wait = true, overwrite = false, instant = true, doNotOverwrite = true}, aSetting)
-   end
-end
 
 -- Crowd-control tracking (INVESTIGATION / diagnostic instrumentation, 2026-07-18).
 -- Goal: know when a tracked enemy is under a CC that pulls it OUT of active combat
@@ -838,7 +739,7 @@ local function tCombatInCounts(value, creatureGUID, tPlayerGUID, tAllPartyRaidUn
          -- Threat path: a party/raid member holds actual aggro. Covers mobs the
          -- periodic threat scan surfaced where no combatIn attacker was recorded.
          for q = 1, #tAllPartyRaidUnits do
-            local tPartyGuid = Sku.SafeGUID(tAllPartyRaidUnits[q])
+            local tPartyGuid = UnitGUID(tAllPartyRaidUnits[q])
             local tEntry = tt[tPartyGuid]
             if tEntry and tEntry.status and tEntry.isTanking == true then
                return true
@@ -908,7 +809,7 @@ local function aqCombatCreateControlFrame()
 
          for i = 1, #tUnitsToTestOnGameRaidTargets do
             local tTargetUnitIdToTest = tUnitsToTestOnGameRaidTargets[i]
-            local tCreatureGUID = Sku.SafeGUID(tTargetUnitIdToTest)
+            local tCreatureGUID = UnitGUID(tTargetUnitIdToTest)
             if tCreatureGUID then
                -- LIVENESS: a tracked mob that is visible in one of the polled unit
                -- slots (nameplate, someone's target, ...) AND still carries the
@@ -937,24 +838,17 @@ local function aqCombatCreateControlFrame()
                         for q = 1, #tAllPartyRaidUnits do
                            local tPartyUnitToTest = tAllPartyRaidUnits[q]
                            local isTanking, status, scaledPercentage, rawPercentage, threatValue = UnitDetailedThreatSituation(tPartyUnitToTest, tTargetUnitIdToTest)
-                           -- Forever returns these as secret values in combat. Only the fact "this unit has a
-                           -- threat entry" is kept; without the numbers the threat warnings stay silent.
-                           if Sku.IsSecret(isTanking) or Sku.IsSecret(status) or Sku.IsSecret(scaledPercentage) or Sku.IsSecret(rawPercentage) or Sku.IsSecret(threatValue) then
-                              if Sku.IsSecret(status) then status = true end
-                              isTanking, scaledPercentage, rawPercentage, threatValue = nil, nil, nil, nil
-                           end
-                           -- the party member's GUID is the threat table key: no readable GUID, no entry
-                           local tPartyGuid = status and Sku.SafeGUID(tPartyUnitToTest)
-                           if tPartyGuid then
+                           if status then
+                              local tPartyGuid = UnitGUID(tPartyUnitToTest)
                               -- Hostility is asked at the admission point only, so
                               -- the verdict (and the tKnownHostile bookkeeping) is
                               -- not paid for every unit slot polled every tick.
                               if UnitIsDeadOrGhost(tPartyUnitToTest) ~= true
                                  and tShouldAdmitAsEnemy(tCreatureGUID, tTargetUnitIdToTest, nil) then
-                                 aqCombat:aqCombat_CREATURE_ADDED_TO_COMBAT(tCreatureGUID, tTargetUnitIdToTest, UnitName(tTargetUnitIdToTest), tPartyGuid, tPartyUnitToTest, UnitName(tPartyUnitToTest))
+                                 aqCombat:aqCombat_CREATURE_ADDED_TO_COMBAT(tCreatureGUID, tTargetUnitIdToTest, UnitName(tTargetUnitIdToTest), UnitGUID(tPartyUnitToTest), tPartyUnitToTest, UnitName(tPartyUnitToTest))
 
-                                 local tPlayerGUID = Sku.SafeGUID("player")
-                                 if tCreatureGUID == Sku.SafeGUID("target") and tPartyGuid == tPlayerGUID then
+                                 local tPlayerGUID = UnitGUID("player")
+                                 if tCreatureGUID == UnitGUID("target") and tPartyGuid == tPlayerGUID then
                                     if SkuCore.threatTable[tCreatureGUID] then
                                        if SkuCore.threatTable[tCreatureGUID][tPartyGuid] then
                                           if SkuCore.threatTable[tCreatureGUID][tPartyGuid].isTanking == true and SkuCore.threatTable[tCreatureGUID][tPartyGuid].wasTanking ~= true then
@@ -1004,8 +898,8 @@ local function aqCombatCreateControlFrame()
          if tCurrentSettings.combat.enabled == true then
             local beginTime3 = debugprofilestop()
 
-            local tPlayerGUID = Sku.SafeGUID("player")
-            local tTargetGUID = Sku.SafeGUID("target")
+            local tPlayerGUID = UnitGUID("player")
+            local tTargetGUID = UnitGUID("target")
 
             if tTargetGUID then
                if aqCombatCheckElite(tTargetGUID, "target") == true then               
@@ -1087,7 +981,7 @@ local function aqCombatCreateControlFrame()
          --[[
          for q = 1, #tAllPartyRaidUnits do
             local tPartyUnitToTest = tAllPartyRaidUnits[q]
-            local tPartyGuid = Sku.SafeGUID(tPartyUnitToTest)
+            local tPartyGuid = UnitGUID(tPartyUnitToTest)
             if tPartyGuid then
                --print(tPartyUnitToTest)
                for tCreatureGUID, tvalue in pairs(SkuCore.threatTable) do
@@ -1150,12 +1044,7 @@ local function aqCombatCreateControlFrame()
          local beginTime = debugprofilestop()
          if tCurrentSettings.combat.hostile.relativeNumberUnitsInCombat.value > 1 then
             ttime2 = ttime2 + time
-            if ttime2 > (0.1 * tCurrentUpdateRate) and Sku.isForever then
-               -- WoW Forever: counted from enemy nameplates, see tPlateRecount
-               tCurrentUpdateRate = (21 - tCurrentSettings.combat.updateRate)
-               tPlateRecount(tCurrentSettings.combat.hostile.relativeNumberUnitsInCombat, tCurrentSettings.combat.hostile.ignoreNonElite == true)
-               ttime2 = 0
-            elseif ttime2 > (0.1 * tCurrentUpdateRate) then
+            if ttime2 > (0.1 * tCurrentUpdateRate) then
                tCurrentUpdateRate = (21 - tCurrentSettings.combat.updateRate)
 
                -- Sweep entries that silently left combat (evade/leash/despawn
@@ -1174,7 +1063,7 @@ local function aqCombatCreateControlFrame()
                -- applying the SAME filter to every candidate here removes that
                -- asymmetry, so modes 3/4 can no longer collapse to 0 while
                -- enemies remain.
-               local tPlayerGUID = Sku.SafeGUID("player")
+               local tPlayerGUID = UnitGUID("player")
                local tCount = 0
                for creatureGUID, tEntry in pairs(SkuCore.threatTable) do
                   if type(tEntry) == "table" then
@@ -1245,7 +1134,7 @@ local function aqCombatCreateControlFrame()
 
                local tCountIn = 0
 
-               local tPlayerGUID = Sku.SafeGUID("player")
+               local tPlayerGUID = UnitGUID("player")
                local tChanged = false
 
                for creatureGUID, value in pairs(SkuCore.inOutCombatQueue.combatIn) do
@@ -1350,7 +1239,7 @@ function aqCombat:aqCombatOnInitialize()
       hooksecurefunc("SetRaidTarget", function(aUnit, aIconIndex)
          if not aqCombat:IsEnabled() then return end
          if aIconIndex == 0 then
-            local tGUID = Sku.SafeGUID(aUnit)
+            local tGUID = UnitGUID(aUnit)
             if tGUID then
                aqCombat:aqCombatSetSkuRaidTarget(tGUID)
             end
@@ -1641,29 +1530,29 @@ function aqCombat:aqCombat_GROUP_ROSTER_UPDATE()
    aqCombatIsPartyOrRaidMemberCache = {}
    tRebuildGroupUnitLists()
    
-   if Sku.SafeGUID("player") then
-      aqCombatIsPartyOrRaidMemberCache[Sku.SafeGUID("player")] = "player"
+   if UnitGUID("player") then
+      aqCombatIsPartyOrRaidMemberCache[UnitGUID("player")] = "player"
    end
 
-   if Sku.SafeGUID("pet") then
-      aqCombatIsPartyOrRaidMemberCache[Sku.SafeGUID("pet")] = "pet"
+   if UnitGUID("pet") then
+      aqCombatIsPartyOrRaidMemberCache[UnitGUID("pet")] = "pet"
    end
 
    for x = 1, 4 do
-      if Sku.SafeGUID("party"..x) then
-         aqCombatIsPartyOrRaidMemberCache[Sku.SafeGUID("party"..x)] = "party"..x
+      if UnitGUID("party"..x) then
+         aqCombatIsPartyOrRaidMemberCache[UnitGUID("party"..x)] = "party"..x
       end
-      if Sku.SafeGUID("partypet"..x) then
-         aqCombatIsPartyOrRaidMemberCache[Sku.SafeGUID("partypet"..x)] = "partypet"..x
+      if UnitGUID("partypet"..x) then
+         aqCombatIsPartyOrRaidMemberCache[UnitGUID("partypet"..x)] = "partypet"..x
       end
    end
 
    for x = 1, 40 do
-      if Sku.SafeGUID("raid"..x) then
-         aqCombatIsPartyOrRaidMemberCache[Sku.SafeGUID("raid"..x)] = "raid"..x
+      if UnitGUID("raid"..x) then
+         aqCombatIsPartyOrRaidMemberCache[UnitGUID("raid"..x)] = "raid"..x
       end
-      if Sku.SafeGUID("raidpet"..x) then
-         aqCombatIsPartyOrRaidMemberCache[Sku.SafeGUID("raidpet"..x)] = "raidpet"..x
+      if UnitGUID("raidpet"..x) then
+         aqCombatIsPartyOrRaidMemberCache[UnitGUID("raidpet"..x)] = "raidpet"..x
       end
    end
 end
@@ -1676,12 +1565,12 @@ function aqCombat:aqCombatPLAYER_TARGET_CHANGED(aEvent, a, b, c, d)
          if UnitExists("playertargettarget") then
             local tOutput = tCurrentSettings.combat.hostile.threatOutputTot.voiceOutput
             for x = 1, #tAllPartyRaidUnits do
-               if Sku.SafeGUID(tAllPartyRaidUnits[x]) == Sku.SafeGUID("playertargettarget") then
-                  if aqCombatCheckElite(Sku.SafeGUID("playertargettarget")) == true then
+               if UnitGUID(tAllPartyRaidUnits[x]) == UnitGUID("playertargettarget") then
+                  if aqCombatCheckElite(UnitGUID("playertargettarget")) == true then
                      if tCurrentSettings.combat.hostile.threatOutputTot.value == 2 then
                         SkuCoreAqCombatOutput(tOutput, {unit1 = tSpokenGroupUnit(tAllPartyRaidUnits[x]),}, {wait = true, overwrite = false, instant = true, doNotOverwrite = true}, tCurrentSettings.combat.hostile.threatOutputTot)
                      elseif tCurrentSettings.combat.hostile.threatOutputTot.value == 3 then
-                        if Sku.SafeGUID(tAllPartyRaidUnits[x]) ~= Sku.SafeGUID("player") then
+                        if UnitGUID(tAllPartyRaidUnits[x]) ~= UnitGUID("player") then
                            SkuCoreAqCombatOutput(tOutput, {unit1 = tSpokenGroupUnit(tAllPartyRaidUnits[x]),}, {wait = true, overwrite = false, instant = true, doNotOverwrite = true}, tCurrentSettings.combat.hostile.threatOutputTot)
                         end
                      end
@@ -1939,8 +1828,8 @@ function aqCombat:aqCombat_SKU_SPELL_CAST_START(aEvent, aEventData)
       if aqCombatCheckElite(aEventData[4]) == true then
          if tCurrentSettings.combat.hostile.yourTargetCasting.value > 1 then
             local tUnitGUID = aEventData[4]
-            if tUnitGUID and tUnitGUID == Sku.SafeGUID("target") then
-               local tTargetTargetGuid = Sku.SafeGUID("targettarget")
+            if tUnitGUID and tUnitGUID == UnitGUID("target") then
+               local tTargetTargetGuid = UnitGUID("targettarget")
                if tTargetTargetGuid then
                   local name, rank, icon, castTime
                   if aEventData[12] then
@@ -1948,7 +1837,7 @@ function aqCombat:aqCombat_SKU_SPELL_CAST_START(aEvent, aEventData)
                   end
                   if castTime == nil or (castTime > (tCurrentSettings.combat.hostile.minimumCastDuration * 1000)) then
                      if tCurrentSettings.combat.hostile.yourTargetCasting.value == 2 then
-                        if tTargetTargetGuid == Sku.SafeGUID("player") then
+                        if tTargetTargetGuid == UnitGUID("player") then
                            local tSetting = tCurrentSettings.combat.hostile.yourTargetCasting
                            SkuCoreAqCombatOutput(tSetting.voiceOutput, {}, {wait = true, overwrite = false, instant = true, doNotOverwrite = true}, tSetting)
                         end
@@ -2011,7 +1900,7 @@ function aqCombat:aqCombat_SKU_SPELL_INTERRUPT(aEvent, aEventData)
    --current target gets announced (destGUID = who was interrupted)
    if tAllEnemies == false then
       local tDestGUID = aEventData[8]
-      if not tDestGUID or tDestGUID ~= Sku.SafeGUID("target") then return end
+      if not tDestGUID or tDestGUID ~= UnitGUID("target") then return end
    end
 
    if tByYou == true then
@@ -2038,9 +1927,8 @@ function aqCombat:aqCombat_SKU_UNIT_DIED(aEvent, aUnitGUID, aUnitName)
                   local tSetting = tCurrentSettings.combat.hostile.outputDeadUnits
                   SkuCoreAqCombatOutput(tSetting.voiceOutput, {unit1 = tCreateUnitId,}, {wait = true, overwrite = false, instant = true, doNotOverwrite = true}, tSetting)
                elseif tCurrentSettings.combat.hostile.outputDeadUnits.value == 3 then
-                  if SkuCore.threatTable[aUnitGUID] and SkuCore.threatTable[aUnitGUID][Sku.SafeGUID("player")] then
-                     -- scaledPercentage can be nil where Forever hides the threat numbers
-                     if (SkuCore.threatTable[aUnitGUID][Sku.SafeGUID("player")].scaledPercentage or 0) >= 100 then
+                  if SkuCore.threatTable[aUnitGUID] and SkuCore.threatTable[aUnitGUID][UnitGUID("player")] then
+                     if SkuCore.threatTable[aUnitGUID][UnitGUID("player")].scaledPercentage >= 100 then
                         local tSetting = tCurrentSettings.combat.hostile.outputDeadUnits
                         SkuCoreAqCombatOutput(tSetting.voiceOutput, {unit1 = tCreateUnitId,}, {wait = true, overwrite = false, instant = true, doNotOverwrite = true}, tSetting)
                      end
@@ -2085,7 +1973,7 @@ function aqCombat:aqCombat_SKU_UNIT_DIED(aEvent, aUnitGUID, aUnitName)
                tCurrentSettings.combat.friendly.ignoreDeadPartyPets == true and
                sfind(tRealUnitId, "pet") == nil and
                UnitIsOtherPlayersPet(tRealUnitId) == false and
-               aUnitGUID ~= Sku.SafeGUID("pet")
+               aUnitGUID ~= UnitGUID("pet")
             )
          then
             if tRealUnitId == "" or UnitIsDeadOrGhost(tRealUnitId) == true then
@@ -2268,7 +2156,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------------
 function aqCombat:aqCombatCheckGameRaidTargets()
    for i = 1, #tUnitsToTestOnGameRaidTargets do
-      local tguid = Sku.SafeGUID(tUnitsToTestOnGameRaidTargets[i])
+      local tguid = UnitGUID(tUnitsToTestOnGameRaidTargets[i])
       if tguid then
          local tRti = GetRaidTargetIndex(tUnitsToTestOnGameRaidTargets[i])
          if tRti then
@@ -2648,220 +2536,215 @@ function aqCombat:aqCombatMenuBuilder()
          end         
       end
 
-      -- Casts, interrupts and deaths reach aqCombat only as SKU_* events from SkuAuras'
-      -- combat-log parser. SkuAuras is off on WoW Forever (no combat log for addons there),
-      -- so these settings could never do anything: not offered (guide rule 2c).
-      if not Sku.isForever then
-         ----
-         local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Casting"]}, SkuGenericMenuItem)
+      ----
+      local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Casting"]}, SkuGenericMenuItem)
+      tNewMenuEntry.dynamic = true
+      tNewMenuEntry.BuildChildren = function(self)
+         ---
+         local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Output your target casting"]}, SkuGenericMenuItem)
          tNewMenuEntry.dynamic = true
+         tNewMenuEntry.sorting = true
          tNewMenuEntry.BuildChildren = function(self)
-            ---
-            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Output your target casting"]}, SkuGenericMenuItem)
+            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Setting"]}, SkuGenericMenuItem)
             tNewMenuEntry.dynamic = true
-            tNewMenuEntry.sorting = true
-            tNewMenuEntry.BuildChildren = function(self)
-               local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Setting"]}, SkuGenericMenuItem)
-               tNewMenuEntry.dynamic = true
-               tNewMenuEntry.isSelect = true
-               tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
-                  if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value == 1 then
-                     return L["Off"]
-                  elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value == 2 then
-                     return L["If cast target is you"]
-                  elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value == 3 then
-                     return L["If cast target is any party member"]
-                  end
-               end
-               tNewMenuEntry.OnAction = function(self, aValue, aName)
-                  if aName == L["Off"] then
-                     SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value = 1
-                  elseif aName == L["If cast target is you"] then
-                     SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value = 2
-                  elseif aName == L["If cast target is any party member"] then
-                     SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value = 3
-                  end
-               end
-               tNewMenuEntry.BuildChildren = function(self)
-                  SkuOptions:InjectMenuItems(self, {L["Off"]}, SkuGenericMenuItem)
-                  SkuOptions:InjectMenuItems(self, {L["If cast target is you"]}, SkuGenericMenuItem)
-                  SkuOptions:InjectMenuItems(self, {L["If cast target is any party member"]}, SkuGenericMenuItem)
-               end     
-               tSoundMenuBuilder(self, SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting)
-            end
-         
-            ---
-            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Output all enemies casting"]}, SkuGenericMenuItem)
-            tNewMenuEntry.dynamic = true
-            tNewMenuEntry.sorting = true
-            tNewMenuEntry.BuildChildren = function(self)
-               local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Setting"]}, SkuGenericMenuItem)
-               tNewMenuEntry.dynamic = true
-               tNewMenuEntry.isSelect = true
-               tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
-                  if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value == 1 then
-                     return L["Off"]
-                  elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value == 2 then
-                     return L["Only in combat"]
-                  elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value == 3 then
-                     return L["All"]
-                  end
-               end
-               tNewMenuEntry.OnAction = function(self, aValue, aName)
-                  if aName == L["Off"] then
-                     SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value = 1
-                  elseif aName == L["Only in combat"] then
-                     SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value = 2
-                  elseif aName == L["All"] then
-                     SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value = 3
-                  end
-               end
-               tNewMenuEntry.BuildChildren = function(self)
-                  SkuOptions:InjectMenuItems(self, {L["Off"]}, SkuGenericMenuItem)
-                  SkuOptions:InjectMenuItems(self, {L["Only in combat"]}, SkuGenericMenuItem)
-                  SkuOptions:InjectMenuItems(self, {L["All"]}, SkuGenericMenuItem)
-               end     
-               tSoundMenuBuilder(self, SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting)
-            end
-
-            ---
-            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Minimum cast time"]}, SkuGenericMenuItem)
-            tNewMenuEntry.dynamic = true
-            tNewMenuEntry.sorting = true
             tNewMenuEntry.isSelect = true
             tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
-               return SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.minimumCastDuration
+               if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value == 1 then
+                  return L["Off"]
+               elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value == 2 then
+                  return L["If cast target is you"]
+               elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value == 3 then
+                  return L["If cast target is any party member"]
+               end
             end
             tNewMenuEntry.OnAction = function(self, aValue, aName)
-               SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.minimumCastDuration = tonumber(aName)
+               if aName == L["Off"] then
+                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value = 1
+               elseif aName == L["If cast target is you"] then
+                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value = 2
+               elseif aName == L["If cast target is any party member"] then
+                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting.value = 3
+               end
             end
             tNewMenuEntry.BuildChildren = function(self)
-               for x = 0, 30 do
-                  SkuOptions:InjectMenuItems(self, {x}, SkuGenericMenuItem)
-               end
-            end
-
-            ---
-            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Nur unterbrechbare Zauber ansagen"]}, SkuGenericMenuItem)
-            tNewMenuEntry.sorting = true
+               SkuOptions:InjectMenuItems(self, {L["Off"]}, SkuGenericMenuItem)
+               SkuOptions:InjectMenuItems(self, {L["If cast target is you"]}, SkuGenericMenuItem)
+               SkuOptions:InjectMenuItems(self, {L["If cast target is any party member"]}, SkuGenericMenuItem)
+            end     
+            tSoundMenuBuilder(self, SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetCasting)
+         end
+         
+         ---
+         local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Output all enemies casting"]}, SkuGenericMenuItem)
+         tNewMenuEntry.dynamic = true
+         tNewMenuEntry.sorting = true
+         tNewMenuEntry.BuildChildren = function(self)
+            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Setting"]}, SkuGenericMenuItem)
+            tNewMenuEntry.dynamic = true
+            tNewMenuEntry.isSelect = true
             tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
-               if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.onlyInterruptibleCasts == true then
-                  return L["On"]
-               else
+               if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value == 1 then
                   return L["Off"]
+               elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value == 2 then
+                  return L["Only in combat"]
+               elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value == 3 then
+                  return L["All"]
                end
             end
             tNewMenuEntry.OnAction = function(self, aValue, aName)
                if aName == L["Off"] then
-                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.onlyInterruptibleCasts = false
-               elseif aName == L["On"] then
-                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.onlyInterruptibleCasts = true
+                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value = 1
+               elseif aName == L["Only in combat"] then
+                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value = 2
+               elseif aName == L["All"] then
+                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting.value = 3
                end
             end
-            SkuOptions:MakeInPlaceToggle(tNewMenuEntry)
-
-            ---
-            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Unterbrechungen bei deinem Ziel ansagen"]}, SkuGenericMenuItem)
-            tNewMenuEntry.sorting = true
-            tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
-               if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetInterrupts == true then
-                  return L["On"]
-               else
-                  return L["Off"]
-               end
-            end
-            tNewMenuEntry.OnAction = function(self, aValue, aName)
-               if aName == L["Off"] then
-                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetInterrupts = false
-               elseif aName == L["On"] then
-                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetInterrupts = true
-               end
-            end
-            SkuOptions:MakeInPlaceToggle(tNewMenuEntry)
-
-            ---
-            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Unterbrechungen bei allen Gegnern ansagen"]}, SkuGenericMenuItem)
-            tNewMenuEntry.sorting = true
-            tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
-               if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesInterrupts == true then
-                  return L["On"]
-               else
-                  return L["Off"]
-               end
-            end
-            tNewMenuEntry.OnAction = function(self, aValue, aName)
-               if aName == L["Off"] then
-                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesInterrupts = false
-               elseif aName == L["On"] then
-                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesInterrupts = true
-               end
-            end
-            SkuOptions:MakeInPlaceToggle(tNewMenuEntry)
+            tNewMenuEntry.BuildChildren = function(self)
+               SkuOptions:InjectMenuItems(self, {L["Off"]}, SkuGenericMenuItem)
+               SkuOptions:InjectMenuItems(self, {L["Only in combat"]}, SkuGenericMenuItem)
+               SkuOptions:InjectMenuItems(self, {L["All"]}, SkuGenericMenuItem)
+            end     
+            tSoundMenuBuilder(self, SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesCasting)
          end
 
-         ----
-         local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Deaths"]}, SkuGenericMenuItem)
+         ---
+         local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Minimum cast time"]}, SkuGenericMenuItem)
          tNewMenuEntry.dynamic = true
+         tNewMenuEntry.sorting = true
+         tNewMenuEntry.isSelect = true
+         tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
+            return SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.minimumCastDuration
+         end
+         tNewMenuEntry.OnAction = function(self, aValue, aName)
+            SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.minimumCastDuration = tonumber(aName)
+         end
          tNewMenuEntry.BuildChildren = function(self)
-            ----
-            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["ignore dead units not in combat"]}, SkuGenericMenuItem)
-            tNewMenuEntry.sorting = true
+            for x = 0, 30 do
+               SkuOptions:InjectMenuItems(self, {x}, SkuGenericMenuItem)
+            end
+         end
+
+         ---
+         local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Nur unterbrechbare Zauber ansagen"]}, SkuGenericMenuItem)
+         tNewMenuEntry.sorting = true
+         tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
+            if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.onlyInterruptibleCasts == true then
+               return L["On"]
+            else
+               return L["Off"]
+            end
+         end
+         tNewMenuEntry.OnAction = function(self, aValue, aName)
+            if aName == L["Off"] then
+               SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.onlyInterruptibleCasts = false
+            elseif aName == L["On"] then
+               SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.onlyInterruptibleCasts = true
+            end
+         end
+         SkuOptions:MakeInPlaceToggle(tNewMenuEntry)
+
+         ---
+         local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Unterbrechungen bei deinem Ziel ansagen"]}, SkuGenericMenuItem)
+         tNewMenuEntry.sorting = true
+         tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
+            if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetInterrupts == true then
+               return L["On"]
+            else
+               return L["Off"]
+            end
+         end
+         tNewMenuEntry.OnAction = function(self, aValue, aName)
+            if aName == L["Off"] then
+               SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetInterrupts = false
+            elseif aName == L["On"] then
+               SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.yourTargetInterrupts = true
+            end
+         end
+         SkuOptions:MakeInPlaceToggle(tNewMenuEntry)
+
+         ---
+         local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Unterbrechungen bei allen Gegnern ansagen"]}, SkuGenericMenuItem)
+         tNewMenuEntry.sorting = true
+         tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
+            if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesInterrupts == true then
+               return L["On"]
+            else
+               return L["Off"]
+            end
+         end
+         tNewMenuEntry.OnAction = function(self, aValue, aName)
+            if aName == L["Off"] then
+               SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesInterrupts = false
+            elseif aName == L["On"] then
+               SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.allEnemiesInterrupts = true
+            end
+         end
+         SkuOptions:MakeInPlaceToggle(tNewMenuEntry)
+      end
+
+      ----
+      local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Deaths"]}, SkuGenericMenuItem)
+      tNewMenuEntry.dynamic = true
+      tNewMenuEntry.BuildChildren = function(self)
+         ----
+         local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["ignore dead units not in combat"]}, SkuGenericMenuItem)
+         tNewMenuEntry.sorting = true
+         tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
+            if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.deathsIgnoreUnitsNotInCombat == true then
+               return L["Yes"]
+            else
+               return L["No"]
+            end
+         end
+         tNewMenuEntry.OnAction = function(self, aValue, aName)
+            if aName == L["No"] then
+               SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.deathsIgnoreUnitsNotInCombat = false
+            elseif aName == L["Yes"] then
+               SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.deathsIgnoreUnitsNotInCombat = true
+            end
+         end
+         SkuOptions:MakeInPlaceToggle(tNewMenuEntry, L["No"], L["Yes"])
+
+         ---
+         local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Output dead units"]}, SkuGenericMenuItem)
+         tNewMenuEntry.dynamic = true
+         tNewMenuEntry.sorting = true
+         tNewMenuEntry.BuildChildren = function(self)
+            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Setting"]}, SkuGenericMenuItem)
+            tNewMenuEntry.dynamic = true
+            tNewMenuEntry.isSelect = true
             tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
-               if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.deathsIgnoreUnitsNotInCombat == true then
-                  return L["Yes"]
-               else
-                  return L["No"]
+               if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value == 1 then
+                  return L["Never"]
+               elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value == 2 then
+                  return L["Always"]
+               elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value == 3 then
+                  return L["If unit was attacking you"]
+               elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value == 4 then
+                  return L["If unit was attacking any party member"]
                end
             end
             tNewMenuEntry.OnAction = function(self, aValue, aName)
-               if aName == L["No"] then
-                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.deathsIgnoreUnitsNotInCombat = false
-               elseif aName == L["Yes"] then
-                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.deathsIgnoreUnitsNotInCombat = true
+               if aName == L["Never"] then
+                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value = 1
+               elseif aName == L["Always"] then
+                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value = 2
+               elseif aName == L["If unit was attacking you"] then
+                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value = 3
+               elseif aName == L["If unit was attacking any party member"] then
+                  SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value = 4
                end
             end
-            SkuOptions:MakeInPlaceToggle(tNewMenuEntry, L["No"], L["Yes"])
-
-            ---
-            local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Output dead units"]}, SkuGenericMenuItem)
-            tNewMenuEntry.dynamic = true
-            tNewMenuEntry.sorting = true
             tNewMenuEntry.BuildChildren = function(self)
-               local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Setting"]}, SkuGenericMenuItem)
-               tNewMenuEntry.dynamic = true
-               tNewMenuEntry.isSelect = true
-               tNewMenuEntry.GetCurrentValue = function(self, aValue, aName)
-                  if SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value == 1 then
-                     return L["Never"]
-                  elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value == 2 then
-                     return L["Always"]
-                  elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value == 3 then
-                     return L["If unit was attacking you"]
-                  elseif SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value == 4 then
-                     return L["If unit was attacking any party member"]
-                  end
-               end
-               tNewMenuEntry.OnAction = function(self, aValue, aName)
-                  if aName == L["Never"] then
-                     SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value = 1
-                  elseif aName == L["Always"] then
-                     SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value = 2
-                  elseif aName == L["If unit was attacking you"] then
-                     SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value = 3
-                  elseif aName == L["If unit was attacking any party member"] then
-                     SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits.value = 4
-                  end
-               end
-               tNewMenuEntry.BuildChildren = function(self)
-                  SkuOptions:InjectMenuItems(self, {L["Never"]}, SkuGenericMenuItem)
-                  SkuOptions:InjectMenuItems(self, {L["Always"]}, SkuGenericMenuItem)
-                  SkuOptions:InjectMenuItems(self, {L["If unit was attacking you"]}, SkuGenericMenuItem)
-                  SkuOptions:InjectMenuItems(self, {L["If unit was attacking any party member"]}, SkuGenericMenuItem)
-               end     
-               tSoundMenuBuilder(self, SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits)
-            end         
+               SkuOptions:InjectMenuItems(self, {L["Never"]}, SkuGenericMenuItem)
+               SkuOptions:InjectMenuItems(self, {L["Always"]}, SkuGenericMenuItem)
+               SkuOptions:InjectMenuItems(self, {L["If unit was attacking you"]}, SkuGenericMenuItem)
+               SkuOptions:InjectMenuItems(self, {L["If unit was attacking any party member"]}, SkuGenericMenuItem)
+            end     
+            tSoundMenuBuilder(self, SkuSettings:Sub("SkuCore", nil, "char").aq[SkuCore.talentSet].combat.hostile.outputDeadUnits)
          end         
-      end
+      end         
 
       ----
       local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Units in combat"]}, SkuGenericMenuItem)

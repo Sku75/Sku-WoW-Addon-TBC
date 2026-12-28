@@ -1,7 +1,7 @@
-﻿## Interface: 20506, 11508, 11509, 16001
-## Title: Sku v44.0
+﻿## Interface: 20506, 11508, 11509
+## Title: Sku v43.10
 ## SavedVariables: SkuOptionsDB, SkuTranslatedData, SkuErrorLog, SkuDebugLog
-## Version: 44.0
+## Version: 43.10
 
 SkuPerfFileStamp.lua
 
@@ -27,7 +27,6 @@ routedata_global_wotlk.lua
 _psB_postWotlkRoutes.lua
 
 Core.lua
-Compat.lua
 SkuDeferredData.lua
 SkuDBTools.lua
 
@@ -57,20 +56,11 @@ SkuCore\data.lua
 SkuCore\gameWorldObjects.lua
 SkuCore\minimapScanner.lua
 SkuCore\LocalMenu.lua
-SkuCore\merchantForever.lua
-SkuCore\trainerForever.lua
-SkuCore\professionsForever.lua
-SkuCore\talentsForever.lua
-SkuCore\achievementsForever.lua
-SkuCore\characterForever.lua
-SkuCore\actionPageForever.lua
-SkuCore\buffAnnounce.lua
 SkuCore\pendingPrompts.lua
 SkuCore\JunkAndRepair.lua
 SkuCore\UIErrors.lua
 SkuCore\RangeCheck.lua
 SkuCore\auctionHouse.lua
-SkuCore\auctionHouseForever.lua
 SkuCore\friends.lua
 # SkuCore\lfg.lua  -- entfernt: Dungeon-Browser-Modul wird neu aufgebaut
 SkuCore\voiceOutput.lua
@@ -88,18 +78,13 @@ SkuCore\Macro.lua
 SkuCore\skuFocus.lua
 SkuCore\subgroupTargeting.lua
 SkuCore\Build_SocketingFrame.lua
-SkuCore\dungeonBrowserCore.lua
 SkuCore\dungeonBrowser.lua
-SkuCore\dungeonBrowserForever.lua
 SkuCore\equipmentSets.lua
 SkuCore\combatMenuKeys.lua
 SkuCore\updateCheck.lua
 SkuCore\companionPacks.lua
 SkuCore\taxi.lua
 SkuCore\gatherRoute.lua
-SkuCore\petFeed.lua
-SkuCore\petHealth.lua
-SkuCore\lootRoll.lua
 
 
 _psC_preSkuDB.lua
@@ -177,7 +162,6 @@ SkuNav\importExport.lua
 SkuNav\waypointComments_frFR.lua
 
 SkuQuest\Core.lua
-SkuQuest\questTextForever.lua
 SkuQuest\Options.lua
 SkuQuest\Proximity.lua
 SkuQuest\QuestTarget.lua

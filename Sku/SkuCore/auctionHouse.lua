@@ -29,17 +29,7 @@
 ---------------------------------------------------------------------------------------------------------------------------------------
 local MODULE_NAME, MODULE_PART = "SkuCore", "AuctionHouse"  
 local L = Sku.L
-local GetContainerItemInfo = Sku.Compat.GetContainerItemInfo
-local GetContainerNumSlots = Sku.Compat.GetContainerNumSlots
-local GetItemInfo = Sku.Compat.GetItemInfo
-local PickupContainerItem = Sku.Compat.PickupContainerItem
 local _G = _G
-
--- File-level state that used to leak into _G through a missing "local".
-local AuctionDBHistory, FullScanResultsDB, FullScanResultsDBHistory, PriceDropdown, QueryResultsDB,
-	filterData, tCurrentDBClean, tCurrentDBCleanSorted, tNewMenuEntry1, tNewMenuEntryCategory,
-	tNewMenuEntryCategorySub, tNewMenuEntryCategorySubItem, tNewMenuEntryCategorySubSub,
-	tNewMenuEntryCategorySubSubItem, tNewMenuEntryFaS, tNewMenuEntryFilterOption, tNewMenuEntrysearch
 
 SkuCore = SkuCore or LibStub("AceAddon-3.0"):NewAddon("SkuCore", "AceConsole-3.0", "AceEvent-3.0")
 
@@ -122,8 +112,8 @@ local function _ASBagNumSlots(aBag)
       local tOk, tNum = pcall(_G.C_Container.GetContainerNumSlots, aBag)
       if tOk and tNum then return tNum end
    end
-   if GetContainerNumSlots then
-      local tOk, tNum = pcall(GetContainerNumSlots, aBag)
+   if _G.GetContainerNumSlots then
+      local tOk, tNum = pcall(_G.GetContainerNumSlots, aBag)
       if tOk and tNum then return tNum end
    end
    return 0
@@ -140,8 +130,8 @@ local function _ASBagSlotInfo(aBag, aSlot)
          end
       end
    end
-   if GetContainerItemInfo then
-      local tOk, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10 = pcall(GetContainerItemInfo, aBag, aSlot)
+   if _G.GetContainerItemInfo then
+      local tOk, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10 = pcall(_G.GetContainerItemInfo, aBag, aSlot)
       if tOk then
          if type(a1) == "table" then
             return a1.itemID, a1.stackCount, a1.isLocked
@@ -189,8 +179,8 @@ local function _ASFindBagSlot(aItemId, aAmount, aHintBag, aHintSlot)
 end
 
 local function _ASPickupBagItem(aBag, aSlot)
-   if PickupContainerItem then
-      return (pcall(PickupContainerItem, aBag, aSlot))
+   if _G.PickupContainerItem then
+      return (pcall(_G.PickupContainerItem, aBag, aSlot))
    end
    if _G.C_Container and _G.C_Container.PickupContainerItem then
       return (pcall(_G.C_Container.PickupContainerItem, aBag, aSlot))
@@ -351,24 +341,12 @@ local tSortComparators = {
 -- saved price history. AUCTION_HOUSE_SHOW/CLOSED handle entering/leaving an AH.
 -- ===========================================================================
 ---------------------------------------------------------------------------------------------------------------------------------------
--- The old auction API's list events do not exist on WoW Forever (see Sku.IsEventValid).
-local function SkuAHRegisterEvent(aEventName)
-   if Sku.IsEventValid(aEventName) then
-      AuctionHouse:RegisterEvent(aEventName)
-   end
-end
-local function SkuAHUnregisterEvent(aEventName)
-   if Sku.IsEventValid(aEventName) then
-      AuctionHouse:UnregisterEvent(aEventName)
-   end
-end
-
 function AuctionHouse:AuctionHouseOnInitialize()
-   SkuAHRegisterEvent("AUCTION_HOUSE_SHOW")
-   SkuAHRegisterEvent("AUCTION_HOUSE_CLOSED")
-   SkuAHRegisterEvent("AUCTION_OWNED_LIST_UPDATE")
-   SkuAHRegisterEvent("AUCTION_BIDDER_LIST_UPDATE")
-   SkuAHRegisterEvent("AUCTION_ITEM_LIST_UPDATE")
+   AuctionHouse:RegisterEvent("AUCTION_HOUSE_SHOW")
+   AuctionHouse:RegisterEvent("AUCTION_HOUSE_CLOSED")
+   AuctionHouse:RegisterEvent("AUCTION_OWNED_LIST_UPDATE")
+   AuctionHouse:RegisterEvent("AUCTION_BIDDER_LIST_UPDATE")
+   AuctionHouse:RegisterEvent("AUCTION_ITEM_LIST_UPDATE")
 
    local tTime = 0
    local tFullScanElapsed = 0
@@ -606,11 +584,11 @@ function AuctionHouse:OnDisable()
    if tTicker then
       tTicker:SetScript("OnUpdate", nil)
    end
-   SkuAHUnregisterEvent("AUCTION_HOUSE_SHOW")
-   SkuAHUnregisterEvent("AUCTION_HOUSE_CLOSED")
-   SkuAHUnregisterEvent("AUCTION_OWNED_LIST_UPDATE")
-   SkuAHUnregisterEvent("AUCTION_BIDDER_LIST_UPDATE")
-   SkuAHUnregisterEvent("AUCTION_ITEM_LIST_UPDATE")
+   AuctionHouse:UnregisterEvent("AUCTION_HOUSE_SHOW")
+   AuctionHouse:UnregisterEvent("AUCTION_HOUSE_CLOSED")
+   AuctionHouse:UnregisterEvent("AUCTION_OWNED_LIST_UPDATE")
+   AuctionHouse:UnregisterEvent("AUCTION_BIDDER_LIST_UPDATE")
+   AuctionHouse:UnregisterEvent("AUCTION_ITEM_LIST_UPDATE")
    -- Secure-buy teardown: release any active Enter/Escape override bindings + safety
    -- timer + server-message capture left by the hardware-event PlaceAuctionBid path.
    if AuctionHouse.AuctionSecureBuyTeardown then
@@ -4638,8 +4616,9 @@ function AuctionHouse:AuctionFullScanFinishIngest()
    AuctionHouse:AuctionUpdateAuctionDBHistory(FullScanResultsDB, FullScanResultsDBHistory, tPrecomputedPriceData)
    AuctionHouse:AuctionUpdateAuctionDBHistory(FullScanResultsDB, AuctionDBHistory, tPrecomputedPriceData)
    SkuCore.QuerySerializeRunning = true
-   AuctionHouse:AuctionSaveDBHistory(function()
+   SkuTableToString(AuctionDBHistory, function(aString)
       SkuCore.QuerySerializeRunning = false
+      SkuOptions.db.factionrealm[MODULE_NAME].AuctionDBHistory = aString
       C_Timer.After(1, function()
          for q, w in pairs(FullScanResultsDB) do
             if w[1] ~= "" and w[4] == -1 then
@@ -5179,9 +5158,7 @@ function AuctionHouse:AuctionBuildPriceData(aSourceDB)
    return tPriceData
 end
 
--- aKeepMissing: an item whose new data has only bids (or only buyouts) keeps its stored tuple of the other kind.
--- Without it the entry is replaced whole and that tuple is dropped, as the legacy full scan has always done.
-function AuctionHouse:AuctionUpdateAuctionDBHistory(aSourceDB, aTargetTable, aPrecomputedPriceData, aKeepMissing)
+function AuctionHouse:AuctionUpdateAuctionDBHistory(aSourceDB, aTargetTable, aPrecomputedPriceData)
    --dprint("AuctionUpdateAuctionDBHistory", aSourceDB, aTargetTable)
    if not aSourceDB then
       return
@@ -5272,70 +5249,23 @@ function AuctionHouse:AuctionUpdateAuctionDBHistory(aSourceDB, aTargetTable, aPr
       end
       
       if tBidNewLow or tBuyNewLow then
-         local tOld = aTargetTable[tItemId]
          aTargetTable[tItemId] = {
             [1] = {},
             [2] = {},
          }
          if tBidNewLow then
             aTargetTable[tItemId][1] = {tBidNewLow, tBidNewMedian, tBidNewHigh, tBidNewPoints}
-         elseif aKeepMissing then
-            aTargetTable[tItemId][1] = tOld[1]
          end
          if tBuyNewLow then
             aTargetTable[tItemId][2] = {tBuyNewLow, tBuyNewMedian, tBuyNewHigh, tBuyNewPoints}
-         elseif aKeepMissing then
-            aTargetTable[tItemId][2] = tOld[2]
          end
       end
-   end
-end
-
----------------------------------------------------------------------------------------------------------------------------------------
--- Writes AuctionDBHistory into the saved variables (factionrealm AuctionDBHistory, read back by AuctionHouseOnLogin).
--- SkuTableToString writes the keys unquoted, so the table may hold numeric keys only. aOnSaved runs once the string
--- is stored; a failed serialization keeps the old saved string and does not call it.
-function AuctionHouse:AuctionSaveDBHistory(aOnSaved)
-   SkuTableToString(AuctionDBHistory, function(aString)
-      SkuOptions.db.factionrealm[MODULE_NAME].AuctionDBHistory = aString
-      if aOnSaved then aOnSaved() end
-   end)
-end
-
----------------------------------------------------------------------------------------------------------------------------------------
--- Price data from a source other than the legacy getAll scan (SkuCore/auctionHouseForever.lua: ReplicateItems and the
--- browse results). aPriceData has AuctionBuildPriceData's shape, keyed by numeric item ID.
--- aFullScan: the data covers the whole auction house. It replaces the current prices, is folded into the price
---   history and saved.
--- Otherwise (a search result): each item in it gets its current prices replaced; the price history is left alone,
---   one search's single lowest prices would pull its blended median.
--- In both cases an item keeps its stored bid or buyout tuple when the new data has none of that kind.
-function AuctionHouse:AuctionIngestPriceData(aPriceData, aFullScan)
-   if aFullScan then
-      FullScanResultsDBHistory = {}
-      AuctionHouse:AuctionUpdateAuctionDBHistory(aPriceData, FullScanResultsDBHistory, aPriceData)
-      AuctionHouse:AuctionUpdateAuctionDBHistory(aPriceData, AuctionDBHistory, aPriceData, true)
-      AuctionHouse:AuctionSaveDBHistory()
-      return
-   end
-   local tFresh = {}
-   AuctionHouse:AuctionUpdateAuctionDBHistory(aPriceData, tFresh, aPriceData)
-   for tItemId, tEntry in pairs(tFresh) do
-      local tOld = FullScanResultsDBHistory[tItemId]
-      if tOld then
-         if not tEntry[1][1] then tEntry[1] = tOld[1] end
-         if not tEntry[2][1] then tEntry[2] = tOld[2] end
-      end
-      FullScanResultsDBHistory[tItemId] = tEntry
    end
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
 function AuctionHouse:AuctionHouseGetAuctionPriceHistoryData(aItemID, aCurrentPriceDataDB, aHistoryPriceDataDB)
    --dprint("AuctionPriceHistoryData")
-   -- The price tables are keyed by the numeric item ID. Item IDs cut from a link (SkuGetItemIdFromItemLink, the chat
-   -- links) arrive as strings and would never find their entry.
-   aItemID = tonumber(aItemID)
    if not aItemID then
       return
    end

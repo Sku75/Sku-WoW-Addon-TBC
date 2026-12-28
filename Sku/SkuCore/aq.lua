@@ -1,7 +1,6 @@
 ﻿---------------------------------------------------------------------------------------------------------------------------------------
 local MODULE_NAME, MODULE_PART = "SkuCore", "aq"
 local L = Sku.L
-local UnitDebuff = Sku.Compat.UnitDebuff
 local _G = _G
 
 SkuCore = SkuCore or LibStub("AceAddon-3.0"):NewAddon("SkuCore", "AceConsole-3.0", "AceEvent-3.0")
@@ -1382,11 +1381,7 @@ end
 -- (at SkuCore enable, on every /reload, and whenever the user toggles it back on).
 -- Mirrors the old Core.lua AqOnInitialize + AqOnLogin calls.
 function Aq:OnEnable()
-	-- Forever: UnitHealth/UnitPower are secret values there, the monitors cannot work and stay
-	-- unarmed. The settings defaults are still seeded: aqCombat reads them.
-	if not Sku.isForever then
-		Aq:AqOnInitialize()
-	end
+	Aq:AqOnInitialize()
 	Aq:AqOnLogin()
 end
 
@@ -1721,10 +1716,6 @@ function Aq:UNIT_POWER_UPDATE(eventName, unitTarget, powerType)
 	-- an off monitor genuinely says nothing; the tPrevPwrPer guard below already
 	-- swallows the duplicate dispatch.
 	if Aq.IsEnabled and not Aq:IsEnabled() then
-		return
-	end
-	-- Forever: the monitor is not armed (Aq:OnEnable), but the dispatcher still delivers this event
-	if Sku.isForever then
 		return
 	end
 	if unitTarget == "player" then
@@ -2242,8 +2233,6 @@ function Aq:MonitorMenuBuilder()
 	--debuff menus (per-monitor setting), "Only unit numbers" in the Combat menu
 
 	--Gesundheit und Status: container for the player/pet/party/raid unit monitors
-	-- Not on Forever: the unit monitors are not armed there (see Aq:OnEnable).
-	if not Sku.isForever then
 	local tHealthStatusEntry = SkuOptions:InjectMenuItems(self, {L["Gesundheit und Status"]}, SkuGenericMenuItem)
 	tHealthStatusEntry.dynamic = true
 	tHealthStatusEntry.BuildChildren = function(self)
@@ -4293,7 +4282,6 @@ function Aq:MonitorMenuBuilder()
 	end
 
 	end --Gesundheit und Status container (player/pet/party/raid moved inside)
-	end -- not Sku.isForever
 
 	--combat
 	local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Combat"]}, SkuGenericMenuItem)

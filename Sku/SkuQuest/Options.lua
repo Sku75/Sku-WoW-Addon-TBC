@@ -1,11 +1,5 @@
 ﻿local MODULE_NAME = "SkuQuest"
 local L = Sku.L
-local GetNumQuestLogEntries = Sku.Compat.GetNumQuestLogEntries
-local GetQuestLogTitle = Sku.Compat.GetQuestLogTitle
-local GetQuestLogFrame = Sku.Compat.GetQuestLogFrame
-
--- File-level state that used to leak into _G through a missing "local".
-local tCurrentQuestLogQuestsTable
 local function BuildSortedUniqueRouteWps(tRoutesInRange)
 	local tSortedWaypointList = {}
 	for k, v in SkuSpairs(tRoutesInRange, function(t,a,b) return t[b].nearestWpRange > t[a].nearestWpRange end) do
@@ -975,8 +969,9 @@ local function GetInstanceEntranceWps(aAreaId)
 			local _, tParentName, tContinentID = SkuNav.Geo:GetAreaData(tE[1])
 			local tUiMapId = SkuNav.Geo:GetUiMapIdFromAreaId(tE[1])
 			if tParentName and tUiMapId and tContinentID then
-				local tWorldX, tWorldY = SkuNav:WorldFromMap(tUiMapId, tE[2] / 100, tE[3] / 100)
-				if tWorldX then
+				local _, tWorldPos = C_Map.GetWorldPosFromMapPos(tUiMapId, CreateVector2D(tE[2] / 100, tE[3] / 100))
+				if tWorldPos then
+					local tWorldX, tWorldY = tWorldPos:GetXY()
 					local tWp = SkuNav:GetNearestWpToCoords2(tWorldX, tWorldY, tContinentID, 1)
 					if tWp then
 						tOut[#tOut + 1] = {wp = tWp, dungeonName = tDungeonName, parentName = tParentName, continentId = tContinentID, uiMapId = tUiMapId}
@@ -1745,8 +1740,9 @@ function SkuQuest:GetTriggerEndWps(aQuestId)
 				if not SkuNav:GetWaypointData2(tName) then
 					tName = nil
 					if tUiMapId and tContinentID then
-						local tWorldX, tWorldY = SkuNav:WorldFromMap(tUiMapId, tX / 100, tY / 100)
-						if tWorldX then
+						local _, tWorldPos = C_Map.GetWorldPosFromMapPos(tUiMapId, CreateVector2D(tX / 100, tY / 100))
+						if tWorldPos then
+							local tWorldX, tWorldY = tWorldPos:GetXY()
 							tName = SkuNav:GetNearestWpToCoords2(tWorldX, tWorldY, tContinentID, 1)
 						end
 					end
@@ -1771,10 +1767,10 @@ end
 local function tGetQuestTitleAndLevel(aQuestID)
 	-- Prefer the live quest log — gibt den korrekten Level/Titel
 	-- für die Quest des Spielers zurück.
-	if GetNumQuestLogEntries and GetQuestLogTitle then
-		local tNum = GetNumQuestLogEntries() or 0
+	if _G.GetNumQuestLogEntries and _G.GetQuestLogTitle then
+		local tNum = _G.GetNumQuestLogEntries() or 0
 		for i = 1, tNum do
-			local title, level, _, isHeader, _, _, _, qid = GetQuestLogTitle(i)
+			local title, level, _, isHeader, _, _, _, qid = _G.GetQuestLogTitle(i)
 			if not isHeader and qid == aQuestID then
 				return title, level
 			end
@@ -1821,18 +1817,10 @@ local function SkuPostQuestToChat(aQuestID)
 	-- sieht dann nur den Klartext-Titel ohne Hyperlink.
 	local link
 	local tFromLog = false
-	if Sku.isForever and _G.GetQuestLink then
-		-- Forever: GetQuestLink takes the quest ID (Blizzard's QuestMapFrame calls it that way), not the
-		-- index in the quest log
-		local tQuestLink = GetQuestLink(aQuestID)
-		if tQuestLink and tQuestLink ~= "" then
-			link = tQuestLink
-			tFromLog = true
-		end
-	elseif _G.GetQuestLink and GetNumQuestLogEntries and GetQuestLogTitle then
-		local tNum = GetNumQuestLogEntries() or 0
+	if _G.GetQuestLink and _G.GetNumQuestLogEntries and _G.GetQuestLogTitle then
+		local tNum = _G.GetNumQuestLogEntries() or 0
 		for i = 1, tNum do
-			local _, _, _, isHeader, _, _, _, qid = GetQuestLogTitle(i)
+			local _, _, _, isHeader, _, _, _, qid = _G.GetQuestLogTitle(i)
 			if not isHeader and qid == aQuestID then
 				local ok, l = pcall(_G.GetQuestLink, i)
 				if ok and l and l ~= "" then
@@ -1911,14 +1899,14 @@ local function tGetQuestLogIndexForQuestID(aQuestID)
 	if not aQuestID or aQuestID == 0 then
 		return nil
 	end
-	if not GetNumQuestLogEntries or not GetQuestLogTitle then
+	if not _G.GetNumQuestLogEntries or not _G.GetQuestLogTitle then
 		return nil
 	end
 
 	local tCache = SkuQuest.tQuestLogIndexCache
 	local tIndex = tCache[aQuestID]
 	if tIndex then
-		local _, _, _, tIsHeader, _, _, _, tQid = GetQuestLogTitle(tIndex)
+		local _, _, _, tIsHeader, _, _, _, tQid = _G.GetQuestLogTitle(tIndex)
 		if not tIsHeader and tQid == aQuestID then
 			return tIndex
 		end
@@ -1933,9 +1921,9 @@ local function tGetQuestLogIndexForQuestID(aQuestID)
 	end
 
 	wipe(tCache)
-	local tNum = GetNumQuestLogEntries() or 0
+	local tNum = _G.GetNumQuestLogEntries() or 0
 	for i = 1, tNum do
-		local _, _, _, tIsHeader, _, _, _, tQid = GetQuestLogTitle(i)
+		local _, _, _, tIsHeader, _, _, _, tQid = _G.GetQuestLogTitle(i)
 		if not tIsHeader and tQid and tQid ~= 0 then
 			tCache[tQid] = i
 		end
@@ -2421,7 +2409,8 @@ function SkuQuest:GetUnsortedAvailableQuestsTable()
 				if SkuDB.NpcData.Data[tQuestGiverID][SkuDB.NpcData.Keys["spawns"]][tUiMap] then
 					local tSpawnX, tSpawnY = SkuDB.NpcData.Data[tQuestGiverID][SkuDB.NpcData.Keys["spawns"]][tUiMap][1][1], SkuDB.NpcData.Data[tQuestGiverID][SkuDB.NpcData.Keys["spawns"]][tUiMap][1][2]
 					if tSpawnX ~= -1 and tSpawnY ~= -1 then
-						local tX, tY = SkuNav:WorldFromMap(SkuNav.Geo:GetUiMapIdFromAreaId(tUiMap), tonumber(tSpawnX) / 100, tonumber(tSpawnY) / 100)
+						local _, worldPosition = C_Map.GetWorldPosFromMapPos(SkuNav.Geo:GetUiMapIdFromAreaId(tUiMap), CreateVector2D(tonumber(tSpawnX) / 100, tonumber(tSpawnY) / 100))
+						local tX, tY = worldPosition:GetXY()
 						local tDistance, _  = SkuNav.Geo:Distance(tPlayX, tPlayY, tX, tY)
 						-- UnitPosition("player") is nil in instances/raids/BGs, so Distance()
 						-- returns nil there; keep listing the quest, sorted to the end.
@@ -2439,7 +2428,8 @@ function SkuQuest:GetUnsortedAvailableQuestsTable()
 				if tObjectSpawns[tUiMap] then
 					local tSpawnX, tSpawnY = tObjectSpawns[tUiMap][1][1], tObjectSpawns[tUiMap][1][2]
 					if tSpawnX ~= -1 and tSpawnY ~= -1 then
-						local tX, tY = SkuNav:WorldFromMap(SkuNav.Geo:GetUiMapIdFromAreaId(tUiMap), tonumber(tSpawnX) / 100, tonumber(tSpawnY) / 100)
+						local _, worldPosition = C_Map.GetWorldPosFromMapPos(SkuNav.Geo:GetUiMapIdFromAreaId(tUiMap), CreateVector2D(tonumber(tSpawnX) / 100, tonumber(tSpawnY) / 100))
+						local tX, tY = worldPosition:GetXY()
 						local tDistance, _  = SkuNav.Geo:Distance(tPlayX, tPlayY, tX, tY)
 						-- UnitPosition("player") is nil in instances/raids/BGs, so Distance()
 						-- returns nil there; keep listing the quest, sorted to the end.
@@ -2486,10 +2476,10 @@ function SkuQuest:MenuBuilder(aParentEntry)
 
 		end,
 		build = function(self)
-		if GetQuestLogFrame():IsVisible() ~= true then
+		if QuestLogFrame:IsVisible() ~= true then
 			ToggleQuestLog()
 		end
-		if (GetQuestLogFrame():IsVisible()) then
+		if (QuestLogFrame:IsVisible()) then
 			ExpandQuestHeader(0)
 		end
 
@@ -2525,8 +2515,7 @@ function SkuQuest:MenuBuilder(aParentEntry)
 					tAddTitle = tAddTitle..L["(Daily) "]
 				end
 				if isHeader == false then
-					-- Forever reads the quest by its quest ID, the other clients by the index in the quest log
-					tQuestsByHeader[tHeader][tAddTitle..title..tDifficultyTitle] = Sku.isForever and questID or questLogID
+					tQuestsByHeader[tHeader][tAddTitle..title..tDifficultyTitle] = questLogID
 				else
 					tQuestsByHeader[title] = {}
 					tHeader = title
@@ -2543,12 +2532,9 @@ function SkuQuest:MenuBuilder(aParentEntry)
 					tNewMenuEntry1.OnAction = function(self, aValue, aName)
 					end
 					tNewMenuEntry1.OnEnter = function(self, aValue, aName)
-						SkuOptions.currentMenuPosition.textFull = SkuQuest:GetTTSText(self.questLogId, self)
+						SkuOptions.currentMenuPosition.textFull = SkuQuest:GetTTSText(self.questLogId)
 					end
-					local questID = vq
-					if not Sku.isForever then
-						questID = select(8, GetQuestLogTitle(vq))
-					end
+					local questLogTitleText, level, questTag, isHeader, isCollapsed, isComplete, frequency, questID = GetQuestLogTitle(vq)
 					tNewMenuEntry1.BuildChildren = function(self)
 						CreateQuestSubmenu(self, questID)
 					end
@@ -2565,12 +2551,9 @@ function SkuQuest:MenuBuilder(aParentEntry)
 					tNewMenuEntry1.OnAction = function(self, aValue, aName)
 					end
 					tNewMenuEntry1.OnEnter = function(self, aValue, aName)
-						SkuOptions.currentMenuPosition.textFull = SkuQuest:GetTTSText(self.questLogId, self)
+						SkuOptions.currentMenuPosition.textFull = SkuQuest:GetTTSText(self.questLogId)
 					end
-					local questID = vq
-					if not Sku.isForever then
-						questID = select(8, GetQuestLogTitle(vq))
-					end
+					local questLogTitleText, level, questTag, isHeader, isCollapsed, isComplete, frequency, questID = GetQuestLogTitle(vq)
 					tNewMenuEntry1.BuildChildren = function(self)
 						CreateQuestSubmenu(self, questID)
 					end
@@ -2710,10 +2693,10 @@ function SkuQuest:MenuBuilder(aParentEntry)
 			build = function(self)
 			-- Gleiche Vorbereitung wie "Aktuelle Quests": Quests unter einer
 			-- zugeklappten Überschrift sind gar nicht aufzählbar.
-			if GetQuestLogFrame():IsVisible() ~= true then
+			if QuestLogFrame:IsVisible() ~= true then
 				ToggleQuestLog()
 			end
-			if (GetQuestLogFrame():IsVisible()) then
+			if (QuestLogFrame:IsVisible()) then
 				ExpandQuestHeader(0)
 			end
 

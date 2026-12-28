@@ -246,16 +246,9 @@ function RangeCheck:DoRangeCheck(aForceFlag)
    end
 
    local tCheckRequired = false
-   -- WoW Forever: the GUID of a foreign target in an instance is secret. Comparing it here
-   -- throws, and so does LibRangeCheck: it joins the GUID into its cache key and expects
-   -- secrets only on retail 12.x. No readable GUID, no range reading for this call.
-   local tGuidNow = UnitGUID("target")
-   if Sku.IsSecret(tGuidNow) then
-      return
-   end
    local tMaxRange, tMinRange = SkuOptions.RangeCheck:GetRange("target")
-   if tRangeCheckLastTarget ~= tGuidNow then
-      tRangeCheckLastTarget = tGuidNow
+   if tRangeCheckLastTarget ~= UnitGUID("target") then
+      tRangeCheckLastTarget = UnitGUID("target")
       tRangeCheckLastTargetminRange = tMinRange
       tCheckRequired = true
    else

@@ -219,15 +219,9 @@ SkuOptions.skuDefaultKeyBindings = {
    ["SKU_KEY_QUESTTARGET"] = {key = "ALT-H", object = "SkuQuest", func = "UpdateQuestTargetBinding",},
 
    ["SKU_KEY_TARGETHEALTH"] = {key = "", object = "SkuCoreControlOption1", script = "OnHide",},
-   -- Pet health (SkuCore/petHealth.lua); dispatched in the main frame like SKU_KEY_TARGETHEALTH.
-   ["SKU_KEY_PETHEALTH"] = {key = "", object = "SkuOptions", func = "CreateMainFrame",},
 
    
 }
--- Forever only: the function behind this key exists only there (SkuCore/petFeed.lua).
-if Sku.isForever then
-   SkuOptions.skuDefaultKeyBindings["SKU_KEY_FEEDPET"] = {key = "", object = "SkuCore", func = "UpdateFeedPetBinding",}
-end
 -- Default keys for the first five Sku focus slots (numeric keypad). The bare key
 -- CALLS the focus (FOCUSGET), CTRL + the same key SETS/captures it (FOCUSSET), so a
 -- new player has a usable focus block without configuring anything. Slots 6-8 stay

@@ -1,24 +1,5 @@
 ﻿local MODULE_NAME = "SkuCore"
 local L = Sku.L
-local BOOKTYPE_PET = Sku.Compat.BOOKTYPE_PET
-local BOOKTYPE_SPELL = Sku.Compat.BOOKTYPE_SPELL
-local CursorHasSpell = Sku.Compat.CursorHasSpell
-local GetContainerItemInfo = Sku.Compat.GetContainerItemInfo
-local GetContainerItemLink = Sku.Compat.GetContainerItemLink
-local GetContainerNumSlots = Sku.Compat.GetContainerNumSlots
-local GetItemInfo = Sku.Compat.GetItemInfo
-local GetNumSpellTabs = Sku.Compat.GetNumSpellTabs
-local GetSpellBookItemInfo = Sku.Compat.GetSpellBookItemInfo
-local GetSpellBookItemName = Sku.Compat.GetSpellBookItemName
-local GetSpellInfo = Sku.Compat.GetSpellInfo
-local GetSpellSubtext = Sku.Compat.GetSpellSubtext
-local GetSpellTabInfo = Sku.Compat.GetSpellTabInfo
-local HasPetSpells = Sku.Compat.HasPetSpells
-local IsPassiveSpell = Sku.Compat.IsPassiveSpell
-local IsSpellKnown = Sku.Compat.IsSpellKnown
-local PickupContainerItem = Sku.Compat.PickupContainerItem
-local PickupItem = Sku.Compat.PickupItem
-local PickupSpell = Sku.Compat.PickupSpell
 
 local tAdditionalTotemBarNameParts = {
 	["MULTICASTACTIONBUTTON1"] = " ("..L["Set"].." 1) ",
@@ -860,9 +841,8 @@ local function tRebindCaptureCommand(self, aSecondary)
 
 					dprint("CmdBind after SetBinding", "command=", self.command, "aKey=", aKey,
 						"GetBindingKey=", GetBindingKey(self.command), "bindingSet=", GetCurrentBindingSet())
-					-- Read back by command name: the binding index can point at another command once the
-					-- list has changed (seen on WoW Forever), and GetBindingKey is the same call on every client.
-					local tCommand, tKey1, tKey2 = self.command, GetBindingKey(self.command)
+					local tCommand, tCategory, tKey1, tKey2 = GetBinding(self.index, GetCurrentBindingSet())
+					dprint("CmdBind readback", "idx=", self.index, "gotCommand=", tCommand, "tKey1=", tKey1, "tKey2=", tKey2, "matchesTarget=", tCommand == self.command)
 					local aFriendlyKey1, tFriendlyKey2 = tKey1 or L["nichts"], tKey2 or L["nichts"]
 					for kLocKey, vLocKey in pairs(SkuCore.Keys.LocNames) do
 						aFriendlyKey1 = gsub(aFriendlyKey1, kLocKey, vLocKey)
@@ -1041,7 +1021,7 @@ local function KeyBindingKeyMenuEntryHelper(self, aValue, aName)
 	elseif aName == L["Belegung löschen"] then
 		if not self.command or not self.category or not self.index then return end
 		SkuCore:DeleteBinding(self.command)
-		local tCommand = self.command
+		local tCommand, tCategory, tKey1, tKey2 = GetBinding(self.index, GetCurrentBindingSet())
 		local aFriendlyKey1, tFriendlyKey2
 		self.name = _G["BINDING_NAME_" .. tCommand]..L[" Taste 1: "]..(aFriendlyKey1 or L["nichts"])..L[" Taste 2: "]..(tFriendlyKey2 or L["nichts"])
 		_G["OnSkuOptionsMainOption1"]:GetScript("OnClick")(_G["OnSkuOptionsMainOption1"], "RIGHT")
@@ -1050,7 +1030,7 @@ local function KeyBindingKeyMenuEntryHelper(self, aValue, aName)
 	elseif aName == L["Sekundäre Belegung löschen"] then
 		if not self.command or not self.category or not self.index then return end
 		SkuCore:DeleteBinding2(self.command)
-		local tCommand, tKey1, tKey2 = self.command, GetBindingKey(self.command)
+		local tCommand, tCategory, tKey1, tKey2 = GetBinding(self.index, GetCurrentBindingSet())
 		local aFriendlyKey1, tFriendlyKey2 = tKey1 or L["nichts"], tKey2 or L["nichts"]
 		for kLocKey, vLocKey in pairs(SkuCore.Keys.LocNames) do
 			aFriendlyKey1 = gsub(aFriendlyKey1, kLocKey, vLocKey)
@@ -1270,43 +1250,6 @@ local function ItemsMenuBuilder(aParentEntry)
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
--- Tooltip text of an action bar slot. Forever has no SetAction on the scanning tooltip; the tooltip data gives it.
-local function tActionTooltipText(aAction)
-	if Sku.isForever then
-		local tLines = SkuCore:TooltipDataLines(C_TooltipInfo.GetAction(aAction))
-		return tLines and SkuUtil:Unescape(table.concat(tLines, "\r\n")) or nil
-	end
-	SkuUtil:ResetScanningTooltip()
-	_G["SkuScanningTooltip"]:SetAction(aAction)
-	local tLines = TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions())
-	if tLines ~= "asd" and tLines ~= "" then
-		return SkuUtil:Unescape(tLines)
-	end
-end
-
--- Pet bar. Forever has no SetPetAction on the scanning tooltip, so the tooltip text comes from the tooltip data
--- (C_TooltipInfo.GetPetAction); the bar's buttons have no global names, only the list PetActionBar.actionButtons.
-local function tPetActionTooltipText(aSlot)
-	if Sku.isForever then
-		local tLines = SkuCore:TooltipDataLines(C_TooltipInfo.GetPetAction(aSlot))
-		return tLines and SkuUtil:Unescape(table.concat(tLines, "\r\n")) or nil
-	end
-	SkuUtil:ResetScanningTooltip()
-	_G["SkuScanningTooltip"]:SetPetAction(aSlot)
-	local tLines = TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions())
-	if tLines ~= "asd" and tLines ~= "" then
-		return SkuUtil:Unescape(tLines)
-	end
-end
-
-local function tPetBarButton(aActionBarName, aSlot)
-	local tObj = _G[tActionBarData[aActionBarName].buttonName..aSlot]
-	if not tObj and Sku.isForever then
-		tObj = PetActionBar.actionButtons[aSlot]
-	end
-	return tObj
-end
-
 local function SpellBookMenuBuilder(aParentEntry, aBooktype, aIsPet, aButtonsWithCurrentPetControlAction)
 	aIsPet = aIsPet or false
 	local tNewMenuSubEntry = SkuOptions:InjectMenuItems(aParentEntry, {L["Assign nothing"]}, SkuGenericMenuItem)
@@ -1381,17 +1324,6 @@ local function SpellBookMenuBuilder(aParentEntry, aBooktype, aIsPet, aButtonsWit
 								-- here would break menu navigation itself, not just the
 								-- description. TooltipLines_helper is also called once
 								-- now rather than three times per move.
-								-- Forever: SetSpellBookItem wants a spell bank Enum instead of the "spell" string and
-								-- fills nothing, and the scanning tooltip has no SetSpellByID. The tooltip data of the
-								-- spell gives the text.
-								if Sku.isForever then
-									local tLines = spellID and SkuCore:TooltipDataLines(C_TooltipInfo.GetSpellByID(spellID))
-									if tLines then
-										local tText = SkuUtil:Unescape(table.concat(tLines, "\r\n"))
-										SkuOptions.currentMenuPosition.textFirstLine, SkuOptions.currentMenuPosition.textFull = SkuCore:ItemName_helper(tText)
-									end
-									return
-								end
 								local tTip = _G["SkuScanningTooltip"]
 								if not tTip then return end
 								local tOk = pcall(function()
@@ -1421,10 +1353,14 @@ local function SpellBookMenuBuilder(aParentEntry, aBooktype, aIsPet, aButtonsWit
 					tNewMenuSubSubEntry.OnEnter = function(self, aValue, aName)
 						self.selectTarget.spellID = nil
 						self.selectTarget.petDefaultControlId = v
-						local tText = tPetActionTooltipText(v)
-						if tText then
-							SkuOptions.currentMenuPosition.textFirstLine, SkuOptions.currentMenuPosition.textFull = SkuCore:ItemName_helper(tText)
-						end
+						SkuUtil:ResetScanningTooltip()
+						_G["SkuScanningTooltip"]:SetPetAction(v)
+						if TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions()) ~= "asd" then
+							if TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions()) ~= "" then
+								local tText = SkuUtil:Unescape(TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions()))
+								SkuOptions.currentMenuPosition.textFirstLine, SkuOptions.currentMenuPosition.textFull = SkuCore:ItemName_helper(tText)
+							end
+						end						
 					end
 					tHasEntries = true
 
@@ -1469,9 +1405,13 @@ local function ActionBarMenuBuilder(aParentEntry, aActionBarName, aBooktype)
 				self.companionID = nil
 				self.equipmentSetID = nil
 				if self.buttonObj.action then
-					local tText = tActionTooltipText(self.buttonObj.action)
-					if tText then
-						SkuOptions.currentMenuPosition.textFirstLine, SkuOptions.currentMenuPosition.textFull = SkuCore:ItemName_helper(tText)
+					SkuUtil:ResetScanningTooltip()
+					_G["SkuScanningTooltip"]:SetAction(self.buttonObj.action)
+					if TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions()) ~= "asd" then
+						if TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions()) ~= "" then
+							local tText = SkuUtil:Unescape(TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions()))
+							SkuOptions.currentMenuPosition.textFirstLine, SkuOptions.currentMenuPosition.textFull = SkuCore:ItemName_helper(tText)
+						end
 					end
 				end
 			end
@@ -1567,7 +1507,7 @@ local function PetActionBarMenuBuilder(aParentEntry, aActionBarName, aBooktype)
 	}
 
 	for x = 1, NUM_PET_ACTION_SLOTS do
-		local tButtonObj = tPetBarButton(aActionBarName, x)
+		local tButtonObj = _G[tActionBarData[aActionBarName].buttonName..x]
 		if tButtonObj then
 			local name = GetPetActionInfo(x)
 			if name and tButtonsWithCurrentPetControlAction[name] then
@@ -1577,23 +1517,27 @@ local function PetActionBarMenuBuilder(aParentEntry, aActionBarName, aBooktype)
 	end
 
 	for x = 1, NUM_PET_ACTION_SLOTS do
-		local tButtonObj = tPetBarButton(aActionBarName, x)
+		local tButtonObj = _G[tActionBarData[aActionBarName].buttonName..x]
 		if tButtonObj then
 			local name, texture, isToken, isActive, autoCastAllowed, autoCastEnabled, spellID = GetPetActionInfo(x);
 			local tButtonName = ButtonContentNameHelper("pet", x, subType, aActionBarName, x) --_G[name] or name or L["empty"] 
 			local tNewMenuEntry = SkuOptions:InjectMenuItems(aParentEntry, {L["Button"].." "..x..";"..tButtonName}, SkuGenericMenuItem)
 			tNewMenuEntry.dynamic = true
 			tNewMenuEntry.isSelect = true
-			tNewMenuEntry.buttonObj = tButtonObj
+			tNewMenuEntry.buttonObj = _G[tActionBarData[aActionBarName].buttonName..x]
 			tNewMenuEntry.id = x
 			tNewMenuEntry.OnEnter = function(self, aValue, aName)
 				self.spellID = nil
 				self.itemID = nil
 				self.macroID = nil
 				if self.buttonObj:GetID() and name then
-					local tText = tPetActionTooltipText(x)
-					if tText then
-						SkuOptions.currentMenuPosition.textFirstLine, SkuOptions.currentMenuPosition.textFull = SkuCore:ItemName_helper(tText)
+					SkuUtil:ResetScanningTooltip()
+					_G["SkuScanningTooltip"]:SetPetAction(x)
+					if TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions()) ~= "asd" then
+						if TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions()) ~= "" then
+							local tText = SkuUtil:Unescape(TooltipLines_helper(_G["SkuScanningTooltip"]:GetRegions()))
+							SkuOptions.currentMenuPosition.textFirstLine, SkuOptions.currentMenuPosition.textFull = SkuCore:ItemName_helper(tText)
+						end
 					end
 				end
 			end
@@ -2387,8 +2331,8 @@ function SkuCore.ActionBarsMenuBuilder(self)
 	if not tHasPet and _G.HasPetUI then
 		local ok, v = pcall(_G.HasPetUI); if ok and v then tHasPet = true end
 	end
-	if not tHasPet and HasPetSpells then
-		local ok, v = pcall(HasPetSpells); if ok and v then tHasPet = true end
+	if not tHasPet and _G.HasPetSpells then
+		local ok, v = pcall(_G.HasPetSpells); if ok and v then tHasPet = true end
 	end
 	if not tHasPet and _G.PetHasActionBar then
 		local ok, v = pcall(_G.PetHasActionBar); if ok and v then tHasPet = true end
@@ -2926,7 +2870,7 @@ function SkuCore:MenuBuilder(aParentEntry)
 			{ label = L["Menü Klick Tasten"], members = {
 				"SKU_KEY_MENULEFTCLICK", "SKU_KEY_MENURIGHTCLICK", }, },
 			{ label = L["Ziel und Soft Targeting"], members = {
-				"SKU_KEY_TARGETDISTANCE", "SKU_KEY_TARGETHEALTH", "SKU_KEY_PETHEALTH", "SKU_KEY_OUTPUTHARDTARGET", "SKU_KEY_OUTPUTSOFTTARGET",
+				"SKU_KEY_TARGETDISTANCE", "SKU_KEY_TARGETHEALTH", "SKU_KEY_OUTPUTHARDTARGET", "SKU_KEY_OUTPUTSOFTTARGET",
 				"SKU_KEY_OUTPUTTARGETTOOLTIP",
 				"SKU_KEY_ENABLESOFTTARGETINGENEMY", "SKU_KEY_ENABLESOFTTARGETINGFRIENDLY", "SKU_KEY_ENABLESOFTTARGETINGINTERACT",
 				"SKU_KEY_QUESTTARGET", }, },
@@ -3335,7 +3279,6 @@ function SkuCore:MenuBuilder(aParentEntry)
 						WowTtsVolume          = a.WowTtsVolume,
 						neverResetQueues      = a.neverResetQueues,
 						allChatViaBlizzardTts = a.allChatViaBlizzardTts,
-						blizzTtsForMissingWords = a.blizzTtsForMissingWords,
 						doNotReadoutEmojis    = a.doNotReadoutEmojis,
 					}
 					SkuOptions:IterateOptionsArgs(tArgs, self, SkuSettings:Sub("SkuChat"), "SkuChat", "")
