@@ -7,6 +7,35 @@ versions antérieures, voir « Patch Notes Sku EN.txt » ou « Patch Notes Sku D
 
 
 -------------------------------------------------------------------------------------------------------
+Changements dans Sku v43.13
+
+    Aperçu
+
+        Changements
+            Fenêtres de métier : nouveau menu « Filtre » avec des options pour « Matériaux disponibles », orange, jaune, vert et gris. Repris de Sku-Ever.
+
+        Corrections
+            Fenêtre du maître : Entrée sur une catégorie la réduit ou la développe maintenant. Avant, cela provoquait un message d'erreur.
+
+    Fenêtres de métier : le menu « Filtre »
+        Simple : le menu « Filtre » se trouve en haut de la fenêtre de métier. « Matériaux
+            disponibles » n'affiche que les recettes réalisables tout de suite. Orange, jaune,
+            vert et gris affichent ou masquent les recettes de cette difficulté. Au début, les
+            quatre sont activés. Les réglages sont gardés par personnage et par métier.
+            L'ancienne option « Filtre : matériaux disponibles » se trouve maintenant dans ce
+            menu et garde son réglage. L'enchantement a aussi ce menu, le dressage non.
+        Technique : SkuCore/LocalMenu.lua, AddRecipeFilterMenu ; le filtrage se fait dans
+            AddRecipeCategories. Enregistré dans hiddenRecipeDifficulty par personnage.
+
+    Fenêtre du maître : réduire et développer les catégories
+        Simple : Entrée sur une catégorie la réduit ou la développe, et le nouvel état est
+            annoncé. Page précédente et page suivante passent d'une catégorie à l'autre.
+        Technique : l'entrée du menu appelait la fonction de clic de Blizzard avec elle-même au
+            lieu du bouton (Blizzard_TrainerUI.lua:483). La catégorie est maintenant une bascule
+            propre, reconnue par les données du jeu et non par la couleur du texte.
+
+
+-------------------------------------------------------------------------------------------------------
 Changements dans Sku v43.12
 
     Aperçu

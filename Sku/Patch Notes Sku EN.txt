@@ -4,6 +4,35 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Changes in Sku v43.13
+
+    Overview
+
+        Changes
+            Profession windows: new menu "Filter" with switches for "Materials available", orange, yellow, green and grey. Taken over from Sku-Ever.
+
+        Bugfixes
+            Trainer window: Enter on a category now collapses or expands it. Before, it caused an error message.
+
+    Profession windows: the "Filter" menu
+        Simple: the menu "Filter" is at the top of the profession window. "Materials available"
+            shows only the recipes you can make right now. Orange, yellow, green and grey show
+            or hide the recipes of that difficulty. All four are on at first. The settings are
+            kept per character and profession. The former switch "Filter: materials available"
+            has moved into this menu and keeps its setting. Enchanting has the menu too, beast
+            training does not.
+        Technical: SkuCore/LocalMenu.lua, AddRecipeFilterMenu; the filtering is done in
+            AddRecipeCategories. Stored in hiddenRecipeDifficulty per character.
+
+    Trainer window: collapse and expand categories
+        Simple: Enter on a category collapses or expands it, and the new state is spoken. Page
+            up and page down jump from category to category.
+        Technical: the menu entry called Blizzard's click function with itself instead of the
+            button (Blizzard_TrainerUI.lua:483). The category is now a toggle of its own and is
+            recognised from the game data instead of the text colour.
+
+
+-------------------------------------------------------------------------------------------------------
 Changes in Sku v43.12
 
     Overview

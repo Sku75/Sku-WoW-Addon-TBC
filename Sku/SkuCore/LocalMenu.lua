@@ -3312,6 +3312,40 @@ function SkuCore:PrepareWindowEntries(aParentChilds)
 	end
 end
 
+-- [43.13] A category row of the trainer window is an in-place toggle like the recipe
+-- categories: ENTER folds/unfolds it and the state is spoken. It used to hand Blizzard's
+-- raw OnClick script to the menu node, which called it with the NODE as self -- no GetID,
+-- hence "attempt to call a nil value" in Blizzard_TrainerUI.lua:483.
+local function tTrainerCategoryToggle(aName, aLabel, aExpanded)
+	local tCollapsed = not aExpanded
+	return {
+		label = aLabel,
+		onLabel = L["eingeklappt"],
+		offLabel = L["ausgeklappt"],
+		get = function() return tCollapsed end,
+		set = function(_, aVal)
+			-- The line number moves with every fold, so look the category up by name now.
+			for i = 1, (GetNumTrainerServices() or 0) do
+				local tName, _, tType = GetTrainerServiceInfo(i)
+				if tType == "header" and tName == aName then
+					if aVal then CollapseTrainerSkillLine(i) else ExpandTrainerSkillLine(i) end
+					tCollapsed = aVal and true or false
+					return
+				end
+			end
+		end,
+		onChange = function()
+			-- Blizzard redraws the rows on its own update event, so rebuild a moment later.
+			C_Timer.After(0.1, function()
+				local function tStillOpen()
+					return _G["ClassTrainerFrame"] and _G["ClassTrainerFrame"]:IsVisible() == true
+				end
+				if tStillOpen() then SkuCore:RefreshWindowMenuQuietly(tStillOpen) end
+			end)
+		end,
+	}
+end
+
 function SkuCore:Build_ClassTrainerFrame(aParentChilds)
 
 	local tFrameName = "ClassTrainerFrame"
@@ -3394,9 +3428,17 @@ function SkuCore:Build_ClassTrainerFrame(aParentChilds)
 					}   
 				end
 
-				if tDifficulty == "subheader" or tDifficulty == "header" then
-					aParentChilds[tFriendlyName].click = false
-					aParentChilds[tFriendlyName].textFirstLine = aParentChilds[tFriendlyName].textFirstLine.." ("..L["category"]..")"
+				-- [43.13] The game data says what a row is; the text colour does not when the
+				-- row is highlighted.
+				local tServiceName, _, tServiceType, tExpanded = GetTrainerServiceInfo(_G[tFrameName]:GetID())
+				if tServiceType == "header" then
+					local e = aParentChilds[tFriendlyName]
+					e.textFirstLine = e.textFirstLine.." ("..L["category"]..")"
+					e.func = nil
+					e.click = nil
+					e.isSectionHeader = true
+					e.skuIdentity = "cat:"..tFriendlyName
+					e.toggle = tTrainerCategoryToggle(tServiceName, e.textFirstLine, tExpanded)
 				else
 					aParentChilds[tFriendlyName].textFirstLine = aParentChilds[tFriendlyName].textFirstLine.." ("..(tDifficulty or "")..")"
 				end
@@ -3872,30 +3914,67 @@ function SkuCore:SetResourceFilterState(aProf, aVal)
 	t.resourceFilter[aProf] = aVal and true or false
 end
 
--- [Filter] The switch "Filter Ressourcen vorhanden" at the top of a profession window.
--- A regular in-place toggle (SkuOptions:MakeToggleNode via the `toggle` spec): ENTER
--- flips it, the cursor stays on it and the new state is spoken by the key handler. The
--- list below is then rebuilt quietly; the rebuilt toggle carries the same name, so
--- CheckFrames' identity re-pin finds it again.
-function SkuCore:AddResourceFilterToggle(aParentChilds, aProf)
+-- [43.13] One switch per difficulty (orange, yellow, green, grey), per character and
+-- profession: on = shown (default), off = left out of the list. Only "off" is stored.
+function SkuCore:GetRecipeDifficultyShown(aProf, aDifficulty)
+	local t = SkuSettings and SkuSettings:Sub("SkuCore", nil, "char")
+	local tHidden = t and t.hiddenRecipeDifficulty and t.hiddenRecipeDifficulty[aProf]
+	return not (tHidden and tHidden[aDifficulty] == true)
+end
+function SkuCore:SetRecipeDifficultyShown(aProf, aDifficulty, aShown)
+	local t = SkuSettings and SkuSettings:Sub("SkuCore", nil, "char")
+	if not t then return end
+	t.hiddenRecipeDifficulty = t.hiddenRecipeDifficulty or {}
+	t.hiddenRecipeDifficulty[aProf] = t.hiddenRecipeDifficulty[aProf] or {}
+	t.hiddenRecipeDifficulty[aProf][aDifficulty] = (not aShown) and true or nil
+end
+
+-- [Filter] The submenu "Filter" at the top of a profession window: the switch "materials
+-- available" and one switch per difficulty. Regular in-place toggles (SkuOptions:
+-- MakeToggleNode via the `toggle` spec): ENTER flips one, the cursor stays on it and the
+-- new state is spoken by the key handler. The list is then rebuilt quietly.
+function SkuCore:AddRecipeFilterMenu(aParentChilds, aProf)
 	if not aParentChilds then return end
-	local tLabel = L["Filter Ressourcen vorhanden"]
-	table.insert(aParentChilds, tLabel)
-	aParentChilds[tLabel] = {
+	local tFilterLabel = Sku.deEn("Filter", "Filter", "Filtre")
+	local tChilds = {}
+	table.insert(aParentChilds, tFilterLabel)
+	aParentChilds[tFilterLabel] = {
 		frameName = "",
 		RoC = "Child",
 		type = "Button",
 		obj = _G["UIParent"],
-		textFirstLine = tLabel,
+		textFirstLine = tFilterLabel,
 		textFull = "",
-		childs = {},
-		toggle = {
-			label = tLabel,
-			get = function() return SkuCore:GetResourceFilterState(aProf) end,
-			set = function(_, aVal) SkuCore:SetResourceFilterState(aProf, aVal) end,
-			onChange = function() SkuCore:CheckFrames(nil, nil, true) end,
-		},
+		childs = tChilds,
+		skuIdentity = "profFilter",
 	}
+	local function tAdd(aLabel, aIdent, aGet, aSet)
+		table.insert(tChilds, aLabel)
+		tChilds[aLabel] = {
+			frameName = "",
+			RoC = "Child",
+			type = "Button",
+			obj = _G["UIParent"],
+			textFirstLine = aLabel,
+			textFull = "",
+			childs = {},
+			skuIdentity = "profFilter:"..aIdent,
+			toggle = {
+				label = aLabel,
+				get = aGet,
+				set = aSet,
+				onChange = function() SkuCore:CheckFrames(nil, nil, true) end,
+			},
+		}
+	end
+	tAdd(Sku.deEn("Materialien vorhanden", "Materials available", "Matériaux disponibles"), "materials",
+		function() return SkuCore:GetResourceFilterState(aProf) end,
+		function(_, aVal) SkuCore:SetResourceFilterState(aProf, aVal) end)
+	for _, tDifficulty in ipairs({"optimal", "medium", "easy", "trivial"}) do
+		tAdd(tRecipeDifficultyLabel[tDifficulty], tDifficulty,
+			function() return SkuCore:GetRecipeDifficultyShown(aProf, tDifficulty) end,
+			function(_, aVal) SkuCore:SetRecipeDifficultyShown(aProf, tDifficulty, aVal) end)
+	end
 end
 
 -- Reads the complete recipe list of a profession window from the API.
@@ -3954,7 +4033,8 @@ end
 -- Appends the recipe list as ONE flat level: each category header followed by its
 -- recipes. A header is an in-place toggle (ENTER folds/unfolds, state spoken) and a
 -- section header for PAGEUP/PAGEDOWN. With aFilterOn only recipes the player has the
--- materials for are listed, and a header is only listed if it has a recipe to show --
+-- materials for are listed; difficulties switched off in the filter menu are left out
+-- too, and a header is only listed if it has a recipe to show --
 -- folded or not, so a folded header never hides "nothing".
 function SkuCore:AddRecipeCategories(aParentChilds, aApi, aList, aFilterOn, aProf)
 	local tFrameName = tRecipeApi[aApi].frame
@@ -3977,7 +4057,7 @@ function SkuCore:AddRecipeCategories(aParentChilds, aApi, aList, aFilterOn, aPro
 		local r = aList[x]
 		if r.skillType == "header" or r.skillType == "subheader" then
 			tGroups[#tGroups + 1] = { name = r.name, recipes = {} }
-		elseif not (aFilterOn and r.avail == 0) then
+		elseif not (aFilterOn and r.avail == 0) and SkuCore:GetRecipeDifficultyShown(aProf, r.skillType) then
 			local g = tGroups[#tGroups].recipes
 			g[#g + 1] = r
 		end
@@ -4172,7 +4252,7 @@ function SkuCore:Build_TradeSkillFrame(aParentChilds)
 		tProf = tTitle or "TradeSkill"
 	end
 	local tFilterOn = SkuCore:GetResourceFilterState(tProf, tTitle)
-	SkuCore:AddResourceFilterToggle(aParentChilds, tProf)
+	SkuCore:AddRecipeFilterMenu(aParentChilds, tProf)
 
 	-- The list sits where the sighted list sits: selected recipe and the create buttons
 	-- follow below it, so "select, go down, create" works from the last category.
@@ -4320,7 +4400,7 @@ function SkuCore:Build_CraftFrame(aParentChilds)
 		tIsBeast = (_G["CraftFramePointsText"] and _G["CraftFramePointsText"]:IsVisible() == true) and true or false
 	end)
 	if not tIsBeast then
-		SkuCore:AddResourceFilterToggle(aParentChilds, tCraftProf)
+		SkuCore:AddRecipeFilterMenu(aParentChilds, tCraftProf)
 	end
 
 	if _G["CraftFramePointsText"] and _G["CraftFramePointsText"]:IsVisible() == true then

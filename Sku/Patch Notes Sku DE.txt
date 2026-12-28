@@ -4,6 +4,36 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Aenderungen in Sku v43.13
+
+    Überblick
+
+        Änderungen
+            Berufefenster: Neues Menü "Filter" mit Schaltern für "Materialien vorhanden", Orange, Gelb, Grün und Grau. Von Sku-Ever übernommen.
+
+        Fehlerbehebungen
+            Lehrerfenster: Enter auf einer Kategorie klappt sie jetzt ein oder aus. Vorher kam eine Fehlermeldung.
+
+    Berufefenster: das Menü "Filter"
+        Einfach: Oben im Berufefenster steht das Menü "Filter". "Materialien vorhanden" zeigt nur
+            die Rezepte, die du gerade herstellen kannst. Mit Orange, Gelb, Grün und Grau
+            blendest du die Rezepte der jeweiligen Schwierigkeit ein oder aus. Am Anfang sind
+            alle vier an. Die Einstellungen gelten je Charakter und Beruf. Der bisherige
+            Schalter "Filter Ressourcen vorhanden" ist in dieses Menü gewandert, seine
+            Einstellung bleibt erhalten. Verzauberkunst hat das Menü auch, die Tierausbildung
+            nicht.
+        Technisch: SkuCore/LocalMenu.lua, AddRecipeFilterMenu; gefiltert wird in
+            AddRecipeCategories. Gespeichert wird in hiddenRecipeDifficulty je Charakter.
+
+    Lehrerfenster: Kategorien ein- und ausklappen
+        Einfach: Enter auf einer Kategorie klappt sie ein oder aus, und der neue Zustand wird
+            angesagt. Mit Bild auf und Bild ab springst du von Kategorie zu Kategorie.
+        Technisch: Der Menüeintrag rief Blizzards Klickfunktion mit sich selbst statt mit dem
+            Knopf auf (Blizzard_TrainerUI.lua:483). Die Kategorie ist jetzt ein eigener
+            Umschalter und wird aus den Spieldaten erkannt statt an der Textfarbe.
+
+
+-------------------------------------------------------------------------------------------------------
 Aenderungen in Sku v43.12
 
     Überblick
