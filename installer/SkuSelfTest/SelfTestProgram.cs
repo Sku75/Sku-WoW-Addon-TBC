@@ -56,7 +56,7 @@ namespace SkuInstaller
 
             if (args.Length > 0 && args[0] == "managedinstall")
             {
-                RunManagedInstallTest(args.Length > 1 ? args[1] : Config.ForeverFlavor);
+                RunManagedInstallTest(args.Length > 1 ? args[1] : Config.AnniversaryFlavor);
                 return;
             }
 
@@ -573,14 +573,10 @@ namespace SkuInstaller
         }
 
         /// <summary>
-        /// WoW Forever support, headless and network-free: a throwaway WoW base
-        /// with Anniversary, Classic Era, WoW Forever and an unsupported client
-        /// (MoP), each with its .flavor.info, exe and WTF. Checks detection, folder
-        /// picking, the per-family interface list, the TOC rewrite on a Forever
-        /// install, the game settings, the login tool's per-client texture rule
-        /// and which managed addons apply. The real machine is never touched:
-        /// PathMemory is pointed at a throwaway store, which is also how the fake
-        /// base becomes visible to detection.
+        /// WoW Forever stays OUT, headless and network-free: a throwaway WoW base
+        /// with Anniversary, Classic Era, WoW Forever (live + beta) and MoP. Forever
+        /// must be neither detected, listed nor accepted by hand, and a Sku-Ever
+        /// install there must stay untouched; the other clients work as before.
         /// Usage: SkuSelfTest.exe forevertest
         /// </summary>
         private static void RunForeverTest()
@@ -643,12 +639,9 @@ namespace SkuInstaller
                     .FindAll(f => f.AddOnsPath.StartsWith(wow, StringComparison.OrdinalIgnoreCase));
                 foreach (var f in flavors)
                     Console.WriteLine($"    {f.Product,-18} {f.DisplayName}");
-                Check("live Forever found by its Wow.exe + .flavor.info \"wowf\"",
-                      flavors.Exists(f => f.Product == Config.ForeverFlavor && f.AddOnsPath == fwdAddons));
-                Check("the beta folder is found too, as WoW Forever",
-                      flavors.Exists(f => f.Product == Config.ForeverFlavor && f.Beta));
-                Check("the live Forever client comes before the beta folder",
-                      flavors.Find(f => f.Product == Config.ForeverFlavor).AddOnsPath == fwdAddons);
+                Check("Forever (live and beta) is not detected",
+                      !flavors.Exists(f => f.Product == Config.ForeverFlavor) &&
+                      !flavors.Exists(f => WowLocator.IsForeverFolder(f.AddOnsPath)));
                 Check("\"wowf\" reads as the Forever product token",
                       Config.NormalizeProduct("wowf") == Config.ForeverFlavor &&
                       Config.NormalizeProduct("wow_anniversary") == Config.AnniversaryFlavor);
@@ -657,77 +650,85 @@ namespace SkuInstaller
                       flavors.Exists(f => f.Product == Config.EraFlavor));
                 Check("unsupported client (wow_classic) skipped", !flavors.Exists(f => f.Product == "wow_classic"));
                 Check("Anniversary listed first", flavors.Count > 0 && flavors[0].Product == Config.AnniversaryFlavor);
-                Check("Forever is a supported product, last in the picker",
-                      WowLocator.SupportedProducts[WowLocator.SupportedProducts.Length - 1] == Config.ForeverFlavor);
-                Check("labels", WowLocator.ShortLabel(Config.ForeverFlavor) == "Forever" &&
-                                WowLocator.ProductLabel(Config.ForeverFlavor) == "WoW Forever");
+                Check("only Anniversary and Era are supported",
+                      string.Join(",", WowLocator.SupportedProducts) == Config.AnniversaryFlavor + "," + Config.EraFlavor);
 
+                // A leftover line from an installer that still served Forever.
+                PathMemory.Remember(Config.ForeverFlavor, fwdAddons);
                 var targets = InstallTarget.BuildAll();
-                var fwdTarget = targets.Find(t => t.Product == Config.ForeverFlavor);
-                Check("a Forever install target exists, located, without Sku",
-                      fwdTarget != null && fwdTarget.AddOnsPath == fwdAddons && !fwdTarget.HasSku);
+                Check("two install targets, none of them Forever, even with a remembered Forever folder",
+                      targets.Count == 2 && !targets.Exists(t => WowLocator.IsForeverFolder(t.AddOnsPath)));
 
-                Console.WriteLine("=== minimum Sku version for Forever ===");
+                Console.WriteLine("=== no Sku version unlocks Forever ===");
                 string pin = Config.MainVersion;
                 try
                 {
-                    Config.OverrideMainVersion("43.10");
-                    Console.WriteLine($"    43.10: {fwdTarget.StatusLine()}");
-                    Check("43.10 is not installable on Forever", !fwdTarget.Installable && !fwdTarget.UpdateAvailable);
-                    Check("43.10 still installable on Anniversary and Era",
-                          targets.TrueForAll(t => t.Product == Config.ForeverFlavor || t.Installable));
-                    Config.OverrideMainVersion(Config.ForeverMinMainVersion);
-                    Console.WriteLine($"    {Config.ForeverMinMainVersion}: {fwdTarget.StatusLine()}");
-                    Check(Config.ForeverMinMainVersion + " unlocks Forever", fwdTarget.Installable);
-                    Config.OverrideMainVersion("44.10");
-                    Check("44.10 too (numeric compare, not text)", fwdTarget.Installable);
+                    foreach (string v in new[] { "43.11", "44.0", "50.0" })
+                    {
+                        Config.OverrideMainVersion(v);
+                        var fwdTarget = new InstallTarget { Product = Config.ForeverFlavor, AddOnsPath = fwdAddons };
+                        Check(v + ": not installable, no update, no managed addons on Forever",
+                              !fwdTarget.Installable && !fwdTarget.UpdateAvailable && !ManagedAddons.AppliesTo(fwdTarget));
+                        Check(v + ": Anniversary and Era installable, with managed addons",
+                              targets.TrueForAll(t => t.Installable && ManagedAddons.AppliesTo(t)));
+                    }
                 }
                 finally { Config.OverrideMainVersion(pin); }
 
                 Console.WriteLine("=== picking a folder by hand ===");
                 Check("product of the Forever AddOns folder", WowLocator.ProductForAddOnsFolder(fwdAddons) == Config.ForeverFlavor);
-                Check("Forever flavor folder resolves to its AddOns", WowLocator.ResolveUserPickedFolder(fwd) == fwdAddons);
+                Check("Forever flavor folder refused", WowLocator.ResolveUserPickedFolder(fwd) == null);
+                Check("Forever beta folder refused", WowLocator.ResolveUserPickedFolder(fwdBeta) == null);
                 Check("Era flavor folder resolves to its AddOns", WowLocator.ResolveUserPickedFolder(era) == eraAddons);
-                Check("Forever AddOns folder accepted as is", WowLocator.ResolveUserPickedFolder(fwdAddons) == fwdAddons);
+                Check("Forever AddOns folder refused", WowLocator.ResolveUserPickedFolder(fwdAddons) == null &&
+                                                       WowLocator.ResolveUserPickedFolder(fwdAddons + "\\") == null);
+                Check("Anniversary AddOns folder accepted as is", WowLocator.ResolveUserPickedFolder(annAddons) == annAddons);
+                File.Delete(Path.Combine(fwd, ".flavor.info"));
+                Check("Forever refused by folder name alone", WowLocator.ResolveUserPickedFolder(fwd) == null);
+                string renamed = Path.Combine(wow, "_renamed_");
+                Flavor(renamed, Config.ForeverLiveFlavor, "Wow.exe");
+                Check("renamed Forever folder refused by .flavor.info",
+                      WowLocator.ResolveUserPickedFolder(renamed) == null &&
+                      WowLocator.ResolveUserPickedFolder(Path.Combine(renamed, "Interface", "AddOns")) == null);
+                Directory.Delete(renamed, true);
+                Flavor(fwd, Config.ForeverLiveFlavor, "Wow.exe");
                 Check("base folder still resolves to Anniversary", WowLocator.ResolveUserPickedFolder(wow) == annAddons);
 
                 Console.WriteLine("=== interface list per client family ===");
-                string fwdList = WowLocator.InterfaceVersionList(fwdAddons);
                 string annList = WowLocator.InterfaceVersionList(annAddons);
                 string eraList = WowLocator.InterfaceVersionList(eraAddons);
-                Console.WriteLine($"    Forever: {fwdList}   Anniversary: {annList}   Era: {eraList}");
-                Check("Forever folder -> 16001 only", fwdList == "16001");
+                Console.WriteLine($"    Anniversary: {annList}   Era: {eraList}");
                 Check("Anniversary folder -> 20506, 11509 (no Forever, no MoP)", annList == "20506, 11509");
                 Check("Era folder -> same list as Anniversary", eraList == annList);
 
-                Console.WriteLine("=== TOC rewrite on a Forever install ===");
-                string skuDir = Path.Combine(fwdAddons, "Sku");
+                Console.WriteLine("=== TOC rewrite on an Anniversary install ===");
+                string skuDir = Path.Combine(annAddons, "Sku");
                 Directory.CreateDirectory(skuDir);
                 var bom = new byte[] { 0xEF, 0xBB, 0xBF };
                 byte[] body = System.Text.Encoding.UTF8.GetBytes(
-                    "## Interface: 20506, 11508, 11509, 16001\n## Title: Sku v44.0\n## Version: 44.0\n");
+                    "## Interface: 20506, 11508\n## Title: Sku v43.11\n## Version: 43.11\n");
                 using (var fs = new FileStream(Path.Combine(skuDir, "Sku.toc"), FileMode.Create))
                 {
                     fs.Write(bom, 0, bom.Length);
                     fs.Write(body, 0, body.Length);
                 }
-                Check("shipped Sku.toc rewritten to the Forever number",
-                      TocSync.SyncInterface(fwdAddons, "Sku", fwdList, m => Console.WriteLine("    " + m)) &&
-                      TocSync.ReadInterface(fwdAddons, "Sku") == "16001");
-                Check("Forever target now reports Sku 44.0",
-                      InstallTarget.SkuInstalled(fwdAddons) &&
-                      WowLocator.ReadTocVersion(fwdAddons, "Sku") == "44.0");
+                Check("shipped Sku.toc rewritten to the installed clients",
+                      TocSync.SyncInterface(annAddons, "Sku", annList, m => Console.WriteLine("    " + m)) &&
+                      TocSync.ReadInterface(annAddons, "Sku") == "20506, 11509");
+                Check("Anniversary now reports Sku 43.11",
+                      InstallTarget.SkuInstalled(annAddons) &&
+                      WowLocator.ReadTocVersion(annAddons, "Sku") == "43.11");
 
                 Console.WriteLine("=== game settings (Config.wtf + config-cache.wtf) ===");
-                var issues = GameSettings.CheckNeeded(fwdAddons);
-                Check("both blockers reported for a fresh Forever WTF", issues.Count == GameSettings.Required.Length);
-                GameSettings.Apply(fwdAddons, m => Console.WriteLine("    " + m));
-                Check("written into the Forever client's own WTF",
-                      File.ReadAllText(Path.Combine(fwd, "WTF", "Config.wtf")).Contains("SET checkAddonVersion \"0\"") &&
-                      File.ReadAllText(Path.Combine(fwd, "WTF", "Account", "TESTACCOUNT", "config-cache.wtf"))
+                var issues = GameSettings.CheckNeeded(annAddons);
+                Check("both blockers reported for a fresh WTF", issues.Count == GameSettings.Required.Length);
+                GameSettings.Apply(annAddons, m => Console.WriteLine("    " + m));
+                Check("written into the Anniversary client's own WTF",
+                      File.ReadAllText(Path.Combine(ann, "WTF", "Config.wtf")).Contains("SET checkAddonVersion \"0\"") &&
+                      File.ReadAllText(Path.Combine(ann, "WTF", "Account", "TESTACCOUNT", "config-cache.wtf"))
                           .Contains("SET AllowDangerousScripts \"1\""));
-                Check("nothing left to fix afterwards", GameSettings.CheckNeeded(fwdAddons).Count == 0);
-                Check("other clients untouched", !File.Exists(Path.Combine(ann, "WTF", "Config.wtf")));
+                Check("nothing left to fix afterwards", GameSettings.CheckNeeded(annAddons).Count == 0);
+                Check("Forever untouched", !File.Exists(Path.Combine(fwd, "WTF", "Config.wtf")));
 
                 Console.WriteLine("=== login tool ===");
                 Check("Forever needs no recognition textures or fonts", !LoginToolInstaller.ClientNeedsTextures(Config.ForeverFlavor));
@@ -773,7 +774,7 @@ namespace SkuInstaller
                 Console.WriteLine($"    Forever    : {Keys(Config.ForeverFlavor)}");
                 Console.WriteLine($"    Anniversary: {Keys(Config.AnniversaryFlavor)}");
                 Console.WriteLine($"    Era        : {Keys(Config.EraFlavor)}");
-                Check("Forever packages",
+                Check("Forever packages (data only, shared with the macOS catalog)",
                       Keys(Config.ForeverFlavor) ==
                       "CurseQuestie, CurseAtlasLootContinued, CurseDetails, CursePawnForever, " +
                       "DBMCore, DBMRaidsVanilla, DBMDungeons, CurseGTFO, BugSack, CurseBugGrabber");
@@ -789,12 +790,6 @@ namespace SkuInstaller
                       ManagedAddons.Entries.TrueForAll(en =>
                           Array.TrueForAll(WowLocator.SupportedProducts,
                               pr => System.Linq.Enumerable.Any(ManagedAddons.PackagesFor(en, pr)))));
-                Config.OverrideMainVersion(Config.ForeverMinMainVersion);
-                Check("managed addons offered for the Forever target once Sku 44 is out",
-                      ManagedAddons.AppliesTo(fwdTarget));
-                Config.OverrideMainVersion("43.10");
-                Check("... and not before", !ManagedAddons.AppliesTo(fwdTarget));
-                Config.OverrideMainVersion(pin);
             }
             finally
             {
@@ -814,7 +809,7 @@ namespace SkuInstaller
         /// AddOns folder, then a second pass that must find nothing to do. Each
         /// installed root must carry a TOC that names the client's interface
         /// (its suffix TOC, or the plain TOC's list).
-        /// Usage: SkuSelfTest.exe managedinstall [wow_classic_beta|wow_anniversary|wow_classic_era]
+        /// Usage: SkuSelfTest.exe managedinstall [wow_anniversary|wow_classic_era]
         /// </summary>
         private static void RunManagedInstallTest(string product)
         {

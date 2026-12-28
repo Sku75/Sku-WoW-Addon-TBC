@@ -143,14 +143,14 @@ namespace SkuInstaller
         public const string EraFlavor = "wow_classic_era";
 
         // ── WoW Forever (Blizzard's new Classic client, game type "camelot") ──
-        // Build 1.60.x, interface 16001. It gets the SAME Sku zip as Anniversary
-        // and Era (Sku gates its Forever code on Sku.isForever); what differs is
-        // the folder, the exe, and that its TOCs carry only its own interface
-        // number (WowLocator.InterfaceVersionList).
+        // NOT supported since installer 5.9: that client has its own addon,
+        // Sku-Ever, with its own installer. The tokens stay only so a Forever
+        // folder is RECOGNISED and left alone (WowLocator.IsForeverFolder) -
+        // Sku and Sku-Ever share the folder name "Sku", so installing here would
+        // overwrite it.
 
         /// <summary>
-        /// The installer's ONE product token for WoW Forever (targets, managed
-        /// addons, path memory, TOC sync all key on it). It is what the beta
+        /// The ONE product token for WoW Forever. It is what the beta
         /// client (_classic_beta_\WowB.exe) writes into .flavor.info /
         /// .build.info; the live client (_forever_\Wow.exe, since 2026-10) writes
         /// <see cref="ForeverLiveFlavor"/>, which <see cref="NormalizeProduct"/>
@@ -176,15 +176,9 @@ namespace SkuInstaller
         /// WowLocator.IsGameRunning.</summary>
         public const string ForeverProcessName = "WowB";
 
-        /// <summary>
-        /// The first Sku release with WoW Forever support. Older releases have no
-        /// Forever code, so a Forever client is only installed into once the
-        /// newest release (live-resolved <see cref="MainVersion"/>) is at least
-        /// this; until then it is listed with an explanation (InstallTarget.Installable).
-        /// </summary>
-        public const string ForeverMinMainVersion = "44.0";
-
-        /// <summary>Every game process this installer cares about (Anniversary/Era share one exe name).</summary>
+        /// <summary>Every game process this installer waits for (Anniversary/Era share one
+        /// exe name). Forever is still waited for: the speech bridge and the login
+        /// tool are shared by every client on the machine.</summary>
         public static readonly string[] GameProcessNames = { GameProcessName, ForeverProcessName };
 
         /// <summary>

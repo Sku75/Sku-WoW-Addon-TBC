@@ -398,11 +398,10 @@ namespace SkuInstaller
             return version.Substring(i);
         }
 
-        /// <summary>The clients this feature manages: Anniversary, Classic Era and WoW Forever.</summary>
+        /// <summary>The clients this feature manages: Anniversary and Classic Era.</summary>
         public static bool AppliesTo(InstallTarget target) =>
             target != null && target.ClientFound && target.Installable &&
-            (target.Product == Config.AnniversaryFlavor || target.Product == Config.EraFlavor ||
-             target.Product == Config.ForeverFlavor);
+            (target.Product == Config.AnniversaryFlavor || target.Product == Config.EraFlavor);
 
         /// <summary>The entry's packages that apply to one client.</summary>
         public static IEnumerable<ManagedPackage> PackagesFor(ManagedEntry entry, string product) =>

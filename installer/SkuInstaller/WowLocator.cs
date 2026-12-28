@@ -11,7 +11,6 @@ namespace SkuInstaller
         public string Product;      // e.g. wow_anniversary, wow_classic_era
         public string AddOnsPath;   // <flavor>\Interface\AddOns
         public string DisplayName;  // friendly label for the dropdown
-        public bool Beta;           // the WoW Forever beta folder (a live client wins over it)
     }
 
     /// <summary>
@@ -23,11 +22,10 @@ namespace SkuInstaller
     /// .flavor.info names the product (wow_anniversary, wow_classic_era, …) and a
     /// WowClassic.exe / Wow.exe confirms it's a real client. Sku is installed into
     /// the chosen flavor's Interface\AddOns. The same Sku build serves
-    /// Anniversary, Classic Era and WoW Forever; what makes it load on each is
+    /// Anniversary and Classic Era; what makes it load on each is
     /// TocSync writing that flavor's EXACT interface build into every TOC (see
-    /// InterfaceVersionList). WoW Forever runs its own exe (_forever_\Wow.exe; the
-    /// beta was _classic_beta_\WowB.exe) and its own interface family (16001), so
-    /// its TOCs never carry the Anniversary numbers.
+    /// InterfaceVersionList). WoW Forever is not served: it has its own addon,
+    /// Sku-Ever, and its folders are never listed nor accepted (IsForeverFolder).
     /// These Anniversary-family clients gate on the exact build number — a near
     /// number is silently refused, and "Load out of date AddOns" (checkAddonVersion
     /// 0) does NOT cover a mismatched interface. Learned on Classic Era 11509 when
@@ -38,8 +36,8 @@ namespace SkuInstaller
         /// <summary>
         /// The clients this Sku build supports, in the order the wizard offers
         /// them. Anniversary is the primary target; the same Sku build serves
-        /// Classic Era and WoW Forever (what makes it load there is TocSync
-        /// writing that client's exact interface build — see the class remarks).
+        /// Classic Era (what makes it load there is TocSync writing that client's
+        /// exact interface build — see the class remarks).
         ///
         /// This is deliberately the SUPPORTED list, not the detected list: the
         /// version-selection page shows every entry so a user whose client sits
@@ -50,7 +48,6 @@ namespace SkuInstaller
         {
             Config.AnniversaryFlavor,   // wow_anniversary
             Config.EraFlavor,           // wow_classic_era
-            Config.ForeverFlavor,       // WoW Forever (the live "wowf" is normalized onto it)
         };
 
         /// <summary>True for a client this Sku build installs into.</summary>
@@ -58,12 +55,10 @@ namespace SkuInstaller
             Array.IndexOf(SupportedProducts, product) >= 0;
 
         /// <summary>
-        /// The game exe names (without extension) a flavor folder may hold: the
-        /// classic clients run WowClassic.exe (Wow.exe on some installs), WoW
-        /// Forever runs Wow.exe (live) or WowB.exe (beta).
+        /// The game exe names (without extension) a flavor folder may hold: the supported
+        /// clients run WowClassic.exe (Wow.exe on some installs).
         /// </summary>
-        private static readonly string[] ClientExeNames =
-            { Config.GameProcessName, "Wow", Config.ForeverProcessName };
+        private static readonly string[] ClientExeNames = { Config.GameProcessName, "Wow" };
 
         private static bool HasClientExe(string flavorDir) =>
             ClientExeNames.Any(n => File.Exists(Path.Combine(flavorDir, n + ".exe")));
@@ -74,8 +69,7 @@ namespace SkuInstaller
         ///
         /// Deliberately one short word. These prefix every line of the event log,
         /// and anything longer pushes the actual message off to the right and
-        /// makes the log tiring to read back. Forever stays a whole word: an
-        /// abbreviation like "FE" means nothing when it is read aloud.
+        /// makes the log tiring to read back.
         /// </summary>
         public static string ShortLabel(string product)
         {
@@ -83,7 +77,6 @@ namespace SkuInstaller
             {
                 case "wow_anniversary": return "TBC";
                 case "wow_classic_era": return "Era";
-                case "wow_classic_beta": return "Forever";
                 case "wow_classic":     return "Classic";
                 case "wow_sod":         return "SoD";
                 default:                return product;
@@ -97,7 +90,6 @@ namespace SkuInstaller
             {
                 case "wow_anniversary": return "Anniversary (TBC)";
                 case "wow_classic_era": return "Classic Era";
-                case "wow_classic_beta": return "WoW Forever";
                 case "wow_classic":     return "Classic";
                 case "wow_sod":         return "Season of Discovery";
                 default:                return product;
@@ -178,8 +170,8 @@ namespace SkuInstaller
 
                     string product = ReadFlavorProduct(flavorDir) ?? Path.GetFileName(flavorDir);
 
-                    // Only Anniversary, Classic Era and WoW Forever are supported
-                    // by this Sku build — skip Classic (wow_classic), retail, SoD, etc.
+                    // Only Anniversary and Classic Era are supported by this Sku
+                    // build — skip WoW Forever, Classic (wow_classic), retail, SoD, etc.
                     if (!IsSupportedProduct(product))
                         continue;
 
@@ -191,20 +183,14 @@ namespace SkuInstaller
                         Product = product,
                         AddOnsPath = addons,
                         DisplayName = FriendlyFlavorName(product, flavorDir),
-                        Beta = Path.GetFileName(flavorDir).Equals(Config.ForeverBetaFolder,
-                                                                  StringComparison.OrdinalIgnoreCase),
                     });
                 }
             }
 
-            // Anniversary first (the primary target), then the rest as found -
-            // except that a leftover Forever BETA folder goes behind the live
-            // one: InstallTarget takes the FIRST flavor of a product, and
-            // "_classic_beta_" sorts before "_forever_". OrderBy is stable
-            // (List.Sort is not), so "as found" really stays as found.
+            // Anniversary first (the primary target), then the rest as found
+            // (OrderBy is stable, List.Sort is not).
             return found
                 .OrderBy(f => f.Product == Config.AnniversaryFlavor ? 0 : 1)
-                .ThenBy(f => f.Beta ? 1 : 0)
                 .ToList();
         }
 
@@ -308,7 +294,7 @@ namespace SkuInstaller
 
         /// <summary>
         /// True if the flavor folder is any client this Sku build supports
-        /// (Anniversary, Classic Era, WoW Forever): it holds a client exe and its
+        /// (Anniversary, Classic Era): it holds a client exe and its
         /// .flavor.info names a supported product.
         /// </summary>
         private static bool IsSupportedFlavor(string flavorDir)
@@ -316,6 +302,26 @@ namespace SkuInstaller
             if (string.IsNullOrEmpty(flavorDir) || !Directory.Exists(flavorDir))
                 return false;
             return HasClientExe(flavorDir) && IsSupportedProduct(ReadFlavorProduct(flavorDir));
+        }
+
+        /// <summary>
+        /// True when a folder is, or lies inside, a WoW Forever client folder.
+        /// Told by the folder name OR by .flavor.info, so a renamed folder and one
+        /// without the info file are both caught.
+        /// </summary>
+        internal static bool IsForeverFolder(string path)
+        {
+            try
+            {
+                var dir = string.IsNullOrEmpty(path) ? null : new DirectoryInfo(path.TrimEnd('\\'));
+                for (; dir != null; dir = dir.Parent)
+                    if (dir.Name.Equals(Config.ForeverFolder, StringComparison.OrdinalIgnoreCase) ||
+                        dir.Name.Equals(Config.ForeverBetaFolder, StringComparison.OrdinalIgnoreCase) ||
+                        ReadFlavorProduct(dir.FullName) == Config.ForeverFlavor)
+                        return true;
+            }
+            catch { /* an unusable path is not a Forever folder */ }
+            return false;
         }
 
         /// <summary>
@@ -327,6 +333,14 @@ namespace SkuInstaller
         {
             if (string.IsNullOrEmpty(picked) || !Directory.Exists(picked))
                 return null;
+
+            // Never into WoW Forever: Sku-Ever lives there under the same folder
+            // name and would be overwritten.
+            if (IsForeverFolder(picked))
+            {
+                Logger.Warning($"Refused a WoW Forever folder: {picked}");
+                return null;
+            }
 
             // Picked the AddOns folder directly.
             if (picked.TrimEnd('\\').EndsWith("AddOns", StringComparison.OrdinalIgnoreCase))
@@ -361,7 +375,8 @@ namespace SkuInstaller
 
         /// <summary>
         /// Wow.exe is WoW Forever's live exe AND Retail's. Only one running out of
-        /// a supported flavor folder counts - a Retail session must not hold up a
+        /// a supported or a Forever folder counts - Forever shares the speech
+        /// bridge and the login tool, while a Retail session must not hold up a
         /// Sku install. A process whose path cannot be read counts (the safe
         /// side: wait rather than write under a running client).
         /// </summary>
@@ -372,7 +387,7 @@ namespace SkuInstaller
                 string exe = ProcessImagePath(p.Id);
                 if (exe == null) return true;
                 string product = ReadFlavorProduct(Path.GetDirectoryName(exe));
-                return product != null && IsSupportedProduct(product);
+                return product != null && (IsSupportedProduct(product) || product == Config.ForeverFlavor);
             }
             catch { return true; }
             finally { p.Dispose(); }
@@ -447,30 +462,25 @@ namespace SkuInstaller
         // major*10000 + minor*100 + patch  (2.5.6 -> 20506, 1.15.8 -> 11508).
 
         /// <summary>
-        /// The Interface version(s) of the installed, Sku-supported client(s) of
-        /// the family <paramref name="addonsFolder"/> belongs to, formatted as a
+        /// The Interface version(s) of the installed, Sku-supported client(s) for
+        /// <paramref name="addonsFolder"/>, formatted as a
         /// TOC "## Interface:" list — highest first, e.g. "20506, 11508". Empty
         /// string if none can be read. The .build.info at a base dir lists every
         /// product, so reading the base that owns the folder already yields both
         /// Anniversary and Classic Era; if that fails (e.g. a custom/throwaway
         /// path) we scan the machine.
-        ///
-        /// Two families, never mixed: a WoW Forever folder gets only Forever's
-        /// number (16001), an Anniversary or Era folder only theirs. Each client
-        /// has its own AddOns folder, so its TOCs only need to name that client.
         /// </summary>
         public static string InterfaceVersionList(string addonsFolder)
         {
             var versions = new System.Collections.Generic.List<int>();
-            bool forever = ProductForAddOnsFolder(addonsFolder) == Config.ForeverFlavor;
 
             string baseDir = BaseDirOf(addonsFolder);
             if (baseDir != null)
-                CollectInterfaceVersions(baseDir, versions, forever);
+                CollectInterfaceVersions(baseDir, versions);
 
             if (versions.Count == 0)
                 foreach (var bd in CandidateBaseDirs())
-                    CollectInterfaceVersions(bd, versions, forever);
+                    CollectInterfaceVersions(bd, versions);
 
             var ordered = versions.Distinct().OrderByDescending(v => v);
             return string.Join(", ", ordered);
@@ -490,13 +500,11 @@ namespace SkuInstaller
         }
 
         /// <summary>
-        /// Adds the interface number of each Sku-supported product of one family
-        /// found in &lt;baseDir&gt;\.build.info: Anniversary + Classic Era, or WoW
-        /// Forever alone when <paramref name="forever"/> is set — never
+        /// Adds the interface number of each Sku-supported product (Anniversary,
+        /// Classic Era) found in &lt;baseDir&gt;\.build.info — never WoW Forever or
         /// wow_classic/retail, which run different interface numbers.
         /// </summary>
-        private static void CollectInterfaceVersions(string baseDir, System.Collections.Generic.List<int> into,
-                                                     bool forever)
+        private static void CollectInterfaceVersions(string baseDir, System.Collections.Generic.List<int> into)
         {
             if (string.IsNullOrEmpty(baseDir)) return;
             string buildInfo = Path.Combine(baseDir, ".build.info");
@@ -525,10 +533,7 @@ namespace SkuInstaller
                     if (verCol >= cols.Length || prodCol >= cols.Length) continue;
 
                     string product = Config.NormalizeProduct(cols[prodCol].Trim());
-                    bool wanted = forever
-                        ? product == Config.ForeverFlavor
-                        : (product == Config.AnniversaryFlavor || product == Config.EraFlavor);
-                    if (!wanted) continue;
+                    if (product != Config.AnniversaryFlavor && product != Config.EraFlavor) continue;
 
                     int iface = InterfaceFromBuildVersion(cols[verCol].Trim());
                     if (iface > 0) into.Add(iface);

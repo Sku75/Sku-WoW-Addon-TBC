@@ -145,10 +145,10 @@ namespace SkuInstaller
                 var result = new TargetResult { Target = target };
 
                 // The pages never hand over such a client; this is the backstop
-                // that keeps an older release out of WoW Forever whatever the path.
+                // that keeps Sku out of an unsupported client whatever the path.
                 if (!target.Installable)
                 {
-                    result.Error = new InvalidOperationException(target.StatusLine());
+                    result.Error = new InvalidOperationException("Unsupported client: " + target.Product);
                     results.Add(result);
                     continue;
                 }

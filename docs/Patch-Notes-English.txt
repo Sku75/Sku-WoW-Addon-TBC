@@ -4,6 +4,16 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Changes in Sku v43.11-tools - installer 5.9, no new addon version
+
+    Overview
+
+        Changes
+            Installer 5.9: WoW Forever is no longer offered. The installer does not list it, it cannot be selected, and no addons are installed or updated there. WoW Forever has its own addon, Sku-Ever, with its own installer.
+            Installer 5.9: a WoW Forever folder picked by hand is refused, so that Sku-Ever is not overwritten there.
+
+
+-------------------------------------------------------------------------------------------------------
 Changes in Sku v43.11
 
     Overview

@@ -53,18 +53,14 @@ namespace SkuInstaller
         public bool ClientFound => !string.IsNullOrEmpty(AddOnsPath);
 
         /// <summary>
-        /// True when the newest Sku release can run in this client. WoW Forever
-        /// needs at least <see cref="Config.ForeverMinMainVersion"/>: an older
-        /// release has no Forever code, and the TOC sync would still make the
-        /// client load it. Until such a release is out, the Forever client is
-        /// listed with that explanation and nothing is installed into it; the
-        /// first release that qualifies unlocks it without a new installer.
+        /// True when Sku can be installed into this client at all. The pages only
+        /// ever hold supported clients; this is the backstop that keeps Sku out of
+        /// any other one (WoW Forever has its own addon, Sku-Ever).
         /// </summary>
         public bool Installable => IsInstallable(Product);
 
         internal static bool IsInstallable(string product) =>
-            product != Config.ForeverFlavor ||
-            AddonInstaller.CompareVersions(Config.MainVersion, Config.ForeverMinMainVersion) >= 0;
+            WowLocator.IsSupportedProduct(product);
 
         /// <summary>
         /// True when an update is available for the Sku install in this client.
@@ -133,9 +129,6 @@ namespace SkuInstaller
         {
             if (!ClientFound)
                 return Loc.Get("target.notFound");
-
-            if (!Installable)
-                return Loc.Format("target.foreverNotYet", Config.ForeverMinMainVersion, Config.MainVersion);
 
             if (!HasSku)
                 return Loc.Format("target.freshInstall", Config.MainVersion);

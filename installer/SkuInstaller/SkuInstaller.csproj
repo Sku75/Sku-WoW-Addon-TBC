@@ -116,8 +116,12 @@
          texts of the processes a reader asks for (the login tool asks for WoW
          on the Forever login screens only); the signing run signs it as an
          optional third target. Login tool 4.1.
+         5.9 = WoW Forever is out again: it has its own addon and installer
+         (Sku-Ever). The client is no longer listed, selectable or updated, and
+         a Forever folder picked by hand is refused, because Sku-Ever uses the
+         same folder name "Sku" and would be overwritten.
          -->
-    <Version>5.8</Version>
+    <Version>5.9</Version>
     <!-- File properties (Explorer "Details", and what antivirus reputation
          scoring reads). Left at the SDK defaults every field said just
          "SkuInstaller" and the copyright was blank, which is what throwaway
