@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sku v43.11 - patch notes</title>
+<link rel="stylesheet" href="../../sku.css">
+</head>
+<body>
+<nav aria-label="Patch notes language">
+<ul class="langnav">
+<li><span aria-current="page" lang="en">English</span></li>
+<li><a href="../de/v43.11.html" lang="de" hreflang="de">Deutsch</a></li>
+<li><a href="../fr/v43.11.html" lang="fr" hreflang="fr">Français</a></li>
+</ul>
+</nav>
+<h1>Sku v43.11 - patch notes</h1>
+<nav aria-label="Patch note navigation">
+<ul class="pagenav">
+<li><a href="index.html">All patch notes</a></li>
+<li><a href="v43.10-tools-2.html">Older version: v43.10-tools-2</a></li>
+<li><a href="../../index.html">Sku download page</a></li>
+</ul>
+</nav>
+<main>
+<h2>Overview</h2>
+<h3>New</h3>
+<ul>
+<li>Quest book: "Current Quests" now has "Sorting options". Quests can be sorted alphabetically, by turn-in, by quest target or by proximity. Taken over from Sku-Ever.</li>
+</ul>
+<h2>Quest book: sort quests by distance</h2>
+<p><strong>Simple:</strong> "Current Quests" has a new last entry, "Sorting options". "Alphabetical" is the default. "By turn-in" sorts by the distance to the turn-in, "By quest target" by the distance to the nearest quest target, and "By proximity" by whichever is closer. With these three, distance and compass direction are spoken after each quest. The choice applies to "All" and to the single zones, and it is saved. There is no distance in instances, because the game gives no position there.</p>
+<p><strong>Technical:</strong> SkuQuest/Options.lua builds the list, SkuQuest/Proximity.lua calculates the distances from the spawn points of the quest database on the current continent. New profile setting currentQuestSorting.</p>
+</main>
+<hr>
+<nav aria-label="Patch note navigation">
+<ul class="pagenav">
+<li><a href="index.html">All patch notes</a></li>
+<li><a href="v43.10-tools-2.html">Older version: v43.10-tools-2</a></li>
+<li><a href="../../index.html">Sku download page</a></li>
+</ul>
+</nav>
+</body>
+</html>

@@ -377,6 +377,8 @@ SkuQuest.defaults = {
 	showGroupQuests = true,
 	showQuestTracking = true,
 	showNearbyQuests = false,
+	-- "Sortierungsoptionen" in "Aktuelle Quests" (QUEST_SORT_MODES below); set in that menu only, so it has no entry in the options
+	currentQuestSorting = "alphabetical",
 	questMarkerBeacons = {
 		availableQuests = {
 			enabled = false,
@@ -422,6 +424,7 @@ SkuSettings:Register("SkuQuest", {
 	["showGroupQuests"]                                   = { scope = "profile", default = true,  type = "boolean" },
 	["showQuestTracking"]                                 = { scope = "profile", default = true,  type = "boolean" },
 	["showNearbyQuests"]                                  = { scope = "profile", default = false, type = "boolean" },
+	["currentQuestSorting"]                               = { scope = "profile", default = "alphabetical", type = "string" },
 
 	["questMarkerBeacons.availableQuests.enabled"]            = { scope = "profile", default = false,     type = "boolean" },
 	["questMarkerBeacons.availableQuests.enableBeacons"]      = { scope = "profile", default = true,      type = "boolean" },
@@ -2463,6 +2466,169 @@ local tDifficultyColors = {
 	QuestDifficulty_Impossible = L["Red"],
 }
 
+---------------------------------------------------------------------------------------------------------------------------------------
+-- [43.11] "Aktuelle Quests": the accepted quests, as "Alle" and by zone, in the order chosen under "Sortierungsoptionen". The arithmetic (distances,
+-- order, spoken distance) is in SkuQuest/Proximity.lua.
+local QUEST_SORT_MODES = {
+	{key = "alphabetical", label = L["Alphabetisch"]},
+	{key = "turnin", label = L["Nach Abgabe"]},
+	{key = "objective", label = L["Nach Questziel"]},
+	{key = "nearest", label = L["Nach Nähe"]},
+}
+
+-- The stored sort mode; a value this version does not know counts as the default.
+local function tGetQuestSortMode()
+	local tStored = SkuSettings:Sub("SkuQuest").currentQuestSorting
+	for _, tMode in ipairs(QUEST_SORT_MODES) do
+		if tMode.key == tStored then return tMode end
+	end
+	return QUEST_SORT_MODES[1]
+end
+
+-- Names compare without case and accents, so "Ährenlese" stands at A. Read at call time: SkuOptions loads after this file.
+local function tQuestSortName(aName)
+	return string.lower(SkuOptions.FoldAccents(aName))
+end
+
+-- The quests in the quest log as rows; aHeader: only those below this header (zone). Second value: the headers that have quests.
+local function tReadQuestLogRows(aHeader)
+	local tRows, tHeaders, tSeenHeaders = {}, {}, {}
+	local tHeader
+	for questLogID = 1, GetNumQuestLogEntries() do
+		local title, level, suggestedGroup, isHeader, _, isComplete, frequency, questID = GetQuestLogTitle(questLogID)
+		if isHeader then
+			tHeader = title
+		elseif title then
+			if tHeader and not tSeenHeaders[tHeader] then
+				tSeenHeaders[tHeader] = true
+				tHeaders[#tHeaders + 1] = tHeader
+			end
+			if not aHeader or aHeader == tHeader then
+				local tAddTitle = ""
+				local tDifficultyTitle = ""
+				if SkuSettings:Sub("SkuQuest").showDifficultyColors == true then
+					local tDiff = GetQuestDifficultyColor(level)
+					tDifficultyTitle = " ("..(tDiff and tDiff.font and tDifficultyColors[tDiff.font] or L["nodifficulty"])..")"
+				end
+				if isComplete == 1 then
+					tAddTitle = L["(Fertig) "]
+				elseif isComplete == -1 then
+					tAddTitle = L["(Fehlgeschlagen) "]
+				end
+				if suggestedGroup then
+					tAddTitle = tAddTitle.."("..suggestedGroup..") "
+				end
+				if frequency == 2 then
+					tAddTitle = tAddTitle..L["(Daily) "]
+				end
+				tRows[#tRows + 1] = {
+					questID = questID,
+					logIndex = questLogID,
+					isComplete = isComplete,
+					name = tAddTitle..title..tDifficultyTitle,
+					sortName = tQuestSortName(title),
+				}
+			end
+		end
+	end
+	return tRows, tHeaders
+end
+
+-- Fills "Alle" (aHeader nil) or a zone. Runs every time the player goes in, so quest log, distances and order are always current.
+local function tBuildQuestEntries(aParent, aHeader)
+	local tRows = tReadQuestLogRows(aHeader)
+	if #tRows == 0 then
+		SkuOptions:InjectMenuItems(aParent, {L["Empty"]}, SkuGenericMenuItem)
+		return
+	end
+
+	local tMode = tGetQuestSortMode().key
+	local tProximity = SkuQuest.Proximity
+	local tContext = tMode ~= "alphabetical" and tProximity:GetSortContext() or nil
+	if tContext then
+		for _, tRow in ipairs(tRows) do
+			-- an error in the data of one quest must not cost the list: the quest stays in, with unknown distance
+			local tOk, tDistance, tDirection, tIsTurnIn = pcall(tProximity.GetSortDistance, tProximity, tContext, tRow.questID, tRow.logIndex, tRow.isComplete, tMode)
+			if tOk then
+				tRow.distance, tRow.direction, tRow.isTurnIn = tDistance, tDirection, tIsTurnIn
+			else
+				dprint("quest sorting: distance FAILED for quest", tRow.questID, "->", tostring(tDistance))
+			end
+		end
+	end
+	tProximity:SortRows(tRows, tMode)
+
+	-- Quests can have the same name; the second one gets a number, otherwise they could not be told apart. In brackets, so that the
+	-- voice does not read it together with the distance behind it.
+	local tNameCount = {}
+	for _, tRow in ipairs(tRows) do
+		local tName = tRow.name
+		local tCount = (tNameCount[tName] or 0) + 1
+		tNameCount[tName] = tCount
+		if tCount > 1 then
+			tName = tName.." ("..tCount..")"
+		end
+		local tEntry = SkuOptions:InjectMenuItems(aParent, {tName..tProximity:GetDistanceText(tRow, tContext ~= nil)}, SkuGenericMenuItem)
+		tEntry.questLogId = tRow.logIndex
+		-- the name changes with the distance: a rebuild of the open menu finds the entry by this
+		tEntry.skuIdentity = tRow.questID
+		tEntry.dynamic = true
+		tEntry.OnEnter = function(self, aValue, aName)
+			SkuOptions.currentMenuPosition.textFull = SkuQuest:GetTTSText(self.questLogId)
+		end
+		tEntry.BuildChildren = function(self)
+			CreateQuestSubmenu(self, tRow.questID)
+		end
+	end
+end
+
+local function tBuildQuestSortingEntry(aParent)
+	local tEntry = SkuOptions:InjectMenuItems(aParent, {L["Sortierungsoptionen"]}, SkuGenericMenuItem)
+	tEntry.dynamic = true
+	tEntry.isSelect = true
+	tEntry.GetCurrentValue = function(self)
+		return tGetQuestSortMode().label
+	end
+	tEntry.OnAction = function(self, aValue, aName)
+		for _, tMode in ipairs(QUEST_SORT_MODES) do
+			if tMode.label == aName then
+				SkuSettings:Sub("SkuQuest").currentQuestSorting = tMode.key
+				-- Confirms the choice: the menu only says "Sortierungsoptionen" again, behind this and without a reset. Engine 2 puts it
+				-- into the queue of the menu voice; userAction, because the entry itself may just have been read with the same text.
+				SkuOptions.Voice:OutputStringBTtts(tMode.label, {overwrite = true, wait = true, length = 0.2, engine = 2, userAction = true})
+			end
+		end
+	end
+	tEntry.BuildChildren = function(self)
+		for _, tMode in ipairs(QUEST_SORT_MODES) do
+			SkuOptions:InjectMenuItems(self, {tMode.label}, SkuGenericMenuItem)
+		end
+	end
+end
+
+local function tBuildCurrentQuests(aParent)
+	local tRows, tHeaders = tReadQuestLogRows()
+	if #tRows == 0 then
+		SkuOptions:InjectMenuItems(aParent, {L["Empty"]}, SkuGenericMenuItem)
+		return
+	end
+	local function tAddList(aLabel, aHeader)
+		local tEntry = SkuOptions:InjectMenuItems(aParent, {aLabel}, SkuGenericMenuItem)
+		tEntry.dynamic = true
+		tEntry.sorting = true
+		tEntry.BuildChildren = function(self)
+			tBuildQuestEntries(self, aHeader)
+		end
+	end
+	tAddList(L["Alle"])
+	table.sort(tHeaders, function(a, b) return tQuestSortName(a) < tQuestSortName(b) end)
+	for _, tHeader in ipairs(tHeaders) do
+		tAddList(tHeader, tHeader)
+	end
+	-- last, so that the way in leads straight to the quests; the END key jumps here
+	tBuildQuestSortingEntry(aParent)
+end
+
 function SkuQuest:MenuBuilder(aParentEntry)
 	local tSpecs = {}
 
@@ -2483,83 +2649,7 @@ function SkuQuest:MenuBuilder(aParentEntry)
 			ExpandQuestHeader(0)
 		end
 
-		local numEntries = GetNumQuestLogEntries()
-		--numEntries = 0	
-		if (numEntries == 0) then
-			local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Empty"]}, SkuGenericMenuItem)
-		else
-			local tQuestsByHeader = {}
-			local tHeader = ""
-			for questLogID = 1, numEntries do
-				local title, level, suggestedGroup, isHeader, isCollapsed, isComplete, frequency, questID, startEvent, displayQuestID, isOnMap, hasLocalPOI, isTask, isStory = GetQuestLogTitle(questLogID)
-				local tAddTitle = ""
-				local tDifficultyTitle = ""
-				if SkuSettings:Sub("SkuQuest").showDifficultyColors == true then
-					local tDiff = GetQuestDifficultyColor(level)
-					if tDiff and tDiff.font and tDifficultyColors[tDiff.font] then
-						tDifficultyTitle = " ("..tDifficultyColors[tDiff.font]..")"
-					else
-						tDifficultyTitle = " ("..L["nodifficulty"]..")"
-					end
-				end
-
-				if isComplete == 1 then
-					tAddTitle = L["(Fertig) "]
-				elseif isComplete == -1 then
-					tAddTitle = L["(Fehlgeschlagen) "]
-				end
-				if suggestedGroup then
-					tAddTitle = tAddTitle.."("..suggestedGroup..") "
-				end
-				if frequency == 2 then
-					tAddTitle = tAddTitle..L["(Daily) "]
-				end
-				if isHeader == false then
-					tQuestsByHeader[tHeader][tAddTitle..title..tDifficultyTitle] = questLogID
-				else
-					tQuestsByHeader[title] = {}
-					tHeader = title
-				end
-			end
-			--all
-			local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {L["Alle"]}, SkuGenericMenuItem)
-			tNewMenuEntry.sorting = true
-			for ih, vh in pairs(tQuestsByHeader) do
-				for iq, vq in pairs(vh) do
-					local tNewMenuEntry1 = SkuOptions:InjectMenuItems(tNewMenuEntry, {iq}, SkuGenericMenuItem)
-					tNewMenuEntry1.questLogId = vq
-					tNewMenuEntry1.dynamic = true
-					tNewMenuEntry1.OnAction = function(self, aValue, aName)
-					end
-					tNewMenuEntry1.OnEnter = function(self, aValue, aName)
-						SkuOptions.currentMenuPosition.textFull = SkuQuest:GetTTSText(self.questLogId)
-					end
-					local questLogTitleText, level, questTag, isHeader, isCollapsed, isComplete, frequency, questID = GetQuestLogTitle(vq)
-					tNewMenuEntry1.BuildChildren = function(self)
-						CreateQuestSubmenu(self, questID)
-					end
-				end
-			end
-			--by zone
-			for ih, vh in pairs(tQuestsByHeader) do
-				local tNewMenuEntry = SkuOptions:InjectMenuItems(self, {ih}, SkuGenericMenuItem)
-				tNewMenuEntry.sorting = true
-				for iq, vq in pairs(vh) do
-					local tNewMenuEntry1 = SkuOptions:InjectMenuItems(tNewMenuEntry, {iq}, SkuGenericMenuItem)
-					tNewMenuEntry1.questLogId = vq
-					tNewMenuEntry1.dynamic = true
-					tNewMenuEntry1.OnAction = function(self, aValue, aName)
-					end
-					tNewMenuEntry1.OnEnter = function(self, aValue, aName)
-						SkuOptions.currentMenuPosition.textFull = SkuQuest:GetTTSText(self.questLogId)
-					end
-					local questLogTitleText, level, questTag, isHeader, isCollapsed, isComplete, frequency, questID = GetQuestLogTitle(vq)
-					tNewMenuEntry1.BuildChildren = function(self)
-						CreateQuestSubmenu(self, questID)
-					end
-				end
-			end
-		end
+		tBuildCurrentQuests(self)
 		end }
 
 	tSpecs[#tSpecs+1] = { kind = "list", label = L["Questdatenbank"],

@@ -4,6 +4,26 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Changes in Sku v43.11
+
+    Overview
+
+        New
+            Quest book: "Current Quests" now has "Sorting options". Quests can be sorted alphabetically, by turn-in, by quest target or by proximity. Taken over from Sku-Ever.
+
+    Quest book: sort quests by distance
+        Simple: "Current Quests" has a new last entry, "Sorting options". "Alphabetical" is the
+            default. "By turn-in" sorts by the distance to the turn-in, "By quest target" by the
+            distance to the nearest quest target, and "By proximity" by whichever is closer.
+            With these three, distance and compass direction are spoken after each quest. The
+            choice applies to "All" and to the single zones, and it is saved. There is no
+            distance in instances, because the game gives no position there.
+        Technical: SkuQuest/Options.lua builds the list, SkuQuest/Proximity.lua calculates the
+            distances from the spawn points of the quest database on the current continent.
+            New profile setting currentQuestSorting.
+
+
+-------------------------------------------------------------------------------------------------------
 Changes in Sku v43.10-tools-2 - installer 5.8 and login tool 4.3, no new addon version
 
     Overview

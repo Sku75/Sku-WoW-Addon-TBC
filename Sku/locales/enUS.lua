@@ -3463,3 +3463,10 @@ L["SkuChatAnnounceChannelTip"] = "Announces the target channel whenever it diffe
 L["Unbekannter Befehl"] = "unknown command"
 -- Sku v43.6: recipe tooltip, reagent name not in the item cache yet (SkuZOptions/Core.lua)
 L["wird abgerufen"] = "loading"
+-- Sku v43.11: sort order of "Aktuelle Quests" (SkuQuest/Options.lua)
+L["Sortierungsoptionen"] = "Sorting options"
+L["Alphabetisch"] = "Alphabetical"
+L["Nach Abgabe"] = "By turn-in"
+L["Nach Questziel"] = "By quest target"
+L["Nach Nähe"] = "By proximity"
+L["Entfernung unbekannt"] = "Distance unknown"

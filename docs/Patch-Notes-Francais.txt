@@ -7,6 +7,27 @@ versions antérieures, voir « Patch Notes Sku EN.txt » ou « Patch Notes Sku D
 
 
 -------------------------------------------------------------------------------------------------------
+Changements dans Sku v43.11
+
+    Aperçu
+
+        Nouveautés
+            Journal de quêtes : « Quêtes actuelles » propose maintenant des « Options de tri ». Les quêtes peuvent être triées par ordre alphabétique, par lieu de remise, par objectif ou par proximité. Repris de Sku-Ever.
+
+    Journal de quêtes : trier les quêtes par distance
+        Simple : « Quêtes actuelles » a une nouvelle dernière entrée, « Options de tri ».
+            « Alphabétique » est le réglage par défaut. « Par lieu de remise » trie selon la
+            distance du lieu de remise, « Par objectif » selon la distance de l'objectif le plus
+            proche, et « Par proximité » selon le plus proche des deux. Avec ces trois tris, la
+            distance et la direction sont annoncées après chaque quête. Le choix vaut pour
+            toutes les zones et il est enregistré. Dans les instances, il n'y a pas de distance,
+            car le jeu n'y fournit aucune position.
+        Technique : SkuQuest/Options.lua construit la liste, SkuQuest/Proximity.lua calcule les
+            distances à partir des points d'apparition de la base de quêtes sur le continent
+            actuel. Nouveau réglage de profil currentQuestSorting.
+
+
+-------------------------------------------------------------------------------------------------------
 Changements dans Sku v43.10-tools-2 - installateur 5.8 et outil de connexion 4.3, pas de nouvelle version de l'addon
 
     Aperçu

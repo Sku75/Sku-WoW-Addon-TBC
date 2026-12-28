@@ -4,6 +4,27 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Aenderungen in Sku v43.11
+
+    Überblick
+
+        Neu
+            Questbuch: "Aktuelle Quests" hat jetzt "Sortierungsoptionen". Die Quests lassen sich alphabetisch, nach Abgabe, nach Questziel oder nach Nähe sortieren. Von Sku-Ever übernommen.
+
+    Questbuch: Quests nach Entfernung sortieren
+        Einfach: Unter "Aktuelle Quests" steht ganz unten der neue Eintrag "Sortierungsoptionen".
+            "Alphabetisch" ist voreingestellt. "Nach Abgabe" sortiert nach der Entfernung zum
+            Abgabeort, "Nach Questziel" nach der Entfernung zum nächsten Questziel und
+            "Nach Nähe" nach dem, was näher liegt. Bei diesen drei Sortierungen werden hinter
+            jeder Quest Entfernung und Himmelsrichtung angesagt. Die Wahl gilt für "Alle" und
+            für die einzelnen Zonen und bleibt gespeichert. In Instanzen gibt es keine
+            Entfernung, weil das Spiel dort keine Position liefert.
+        Technisch: SkuQuest/Options.lua baut die Liste, SkuQuest/Proximity.lua rechnet die
+            Entfernungen aus den Spawnpunkten der Questdatenbank auf dem aktuellen Kontinent.
+            Neue Einstellung currentQuestSorting im Profil.
+
+
+-------------------------------------------------------------------------------------------------------
 Aenderungen in Sku v43.10-tools-2 - Installer 5.8 und Anmelde-Tool 4.3, keine neue Addon-Version
 
     Ueberblick
