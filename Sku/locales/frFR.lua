@@ -3423,6 +3423,19 @@ L["Nach Abgabe"] = "Par lieu de remise"
 L["Nach Questziel"] = "Par objectif"
 L["Nach Nähe"] = "Par proximité"
 L["Entfernung unbekannt"] = "Distance inconnue"
+-- Sku v43.14: abandoning quests (SkuQuest/Core.lua)
+L["Quest %s abbrechen?"] = "Abandonner la quête %s ?"
+L["Alle Quests in %s abbrechen?"] = "Abandonner toutes les quêtes de la zone %s ?"
+L["Alle Quests abbrechen?"] = "Abandonner toutes les quêtes ?"
+L["%d davon sind fertig."] = "%d d'entre elles sont terminées."
+L["1 davon ist fertig."] = "1 d'entre elles est terminée."
+L["Mit Enter abbrechen, mit Escape die Quest nicht abbrechen."] = "Entrée pour abandonner, Échap pour garder la quête."
+L["Mit Enter abbrechen, mit Escape die Quests nicht abbrechen."] = "Entrée pour abandonner, Échap pour garder les quêtes."
+L["Nichts abgebrochen"] = "Rien n'a été abandonné"
+L["Keine Quest ausgewählt"] = "Aucune quête sélectionnée"
+L["%d Quests abgebrochen"] = "%d quêtes abandonnées"
+L["%d von %d Quests abgebrochen. Nicht abgebrochen: %s"] = "%d quêtes sur %d abandonnées. Non abandonnées : %s"
+L["Quest nicht abgebrochen: %s"] = "Quête non abandonnée : %s"
 
 -- NOT user-facing text: Sku.Loc is read straight from this (Sku/Core.lua:28)
 -- and selects which SkuDB name tables the whole client uses. It must stay the

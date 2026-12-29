@@ -2658,6 +2658,8 @@ local function tBuildQuestEntries(aParent, aHeader)
 		tEntry.questLogId = tRow.logIndex
 		-- the name changes with the distance: a rebuild of the open menu finds the entry by this
 		tEntry.skuIdentity = tRow.questID
+		-- [43.14] what the abandon key acts on, see SkuQuest:OnSkuQuestAbandon
+		tEntry.questScope = {questID = tRow.questID}
 		tEntry.dynamic = true
 		tEntry.OnEnter = function(self, aValue, aName)
 			SkuOptions.currentMenuPosition.textFull = SkuQuest:GetTTSText(self.questLogId)
@@ -2702,6 +2704,8 @@ local function tBuildCurrentQuests(aParent)
 		local tEntry = SkuOptions:InjectMenuItems(aParent, {aLabel}, SkuGenericMenuItem)
 		tEntry.dynamic = true
 		tEntry.sorting = true
+		-- [43.14] what the abandon key acts on, see SkuQuest:OnSkuQuestAbandon
+		tEntry.questScope = aHeader and {header = aHeader} or {all = true}
 		tEntry.BuildChildren = function(self)
 			tBuildQuestEntries(self, aHeader)
 		end

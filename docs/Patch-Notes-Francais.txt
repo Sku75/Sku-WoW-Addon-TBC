@@ -7,6 +7,29 @@ versions antérieures, voir « Patch Notes Sku EN.txt » ou « Patch Notes Sku D
 
 
 -------------------------------------------------------------------------------------------------------
+Changements dans Sku v43.14
+
+    Aperçu
+
+        Changements
+            Journal de quêtes : abandonner des quêtes avec confirmation, une par une, pour toute une zone ou pour toutes. Repris de Sku-Ever.
+
+        Corrections
+            Journal de quêtes : jusqu'ici, la touche d'abandon visait sans confirmation la dernière quête lue, même quand vous étiez sur une zone de quêtes.
+
+    Journal de quêtes : abandonner des quêtes
+        Simple : dans les quêtes actuelles, Ctrl Maj D abandonne la quête sur laquelle vous
+            êtes. Sur une zone, cela vaut pour toutes ses quêtes, sur l'entrée qui les réunit
+            toutes, pour le journal entier. Une confirmation est toujours demandée : Entrée
+            abandonne, Échap garde les quêtes. Avec plusieurs quêtes, vous entendez aussi
+            combien sont déjà terminées. Ensuite, ce qui a vraiment été abandonné est annoncé.
+            Hors des quêtes actuelles et en combat, rien n'est abandonné.
+        Technique : SkuQuest/Core.lua, OnSkuQuestAbandon. L'entrée du menu indique dans
+            questScope ce qu'elle représente (SkuQuest/Options.lua). Avant, AbandonQuest visait
+            la quête sélectionnée dans le journal, et l'annonce venait sans vérification.
+
+
+-------------------------------------------------------------------------------------------------------
 Changements dans Sku v43.13
 
     Aperçu

@@ -4,6 +4,29 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Aenderungen in Sku v43.14
+
+    Überblick
+
+        Änderungen
+            Questbuch: Quests abbrechen mit Rückfrage, einzeln, für ein ganzes Questgebiet oder für alle. Von Sku-Ever übernommen.
+
+        Fehlerbehebungen
+            Questbuch: Die Taste zum Abbrechen traf bisher ohne Rückfrage die zuletzt vorgelesene Quest, auch wenn du auf einem Questgebiet standest.
+
+    Questbuch: Quests abbrechen
+        Einfach: Strg Umschalt D bricht unter "Aktuelle Quests" die Quest ab, auf der du
+            stehst. Auf einem Questgebiet gilt es für alle Quests dort, auf "Alle" für das
+            ganze Questbuch. Vorher kommt immer eine Rückfrage: Enter bricht ab, Escape behält
+            die Quests. Bei mehreren Quests hörst du auch, wie viele davon schon fertig sind.
+            Danach wird angesagt, was wirklich abgebrochen wurde. Außerhalb von "Aktuelle
+            Quests" und im Kampf wird nichts abgebrochen.
+        Technisch: SkuQuest/Core.lua, OnSkuQuestAbandon. Der Menüeintrag trägt in questScope,
+            wofür er steht (SkuQuest/Options.lua). Vorher wurde AbandonQuest für die gerade
+            im Questlog gewählte Quest aufgerufen, und die Ansage kam ohne Prüfung.
+
+
+-------------------------------------------------------------------------------------------------------
 Aenderungen in Sku v43.13
 
     Überblick

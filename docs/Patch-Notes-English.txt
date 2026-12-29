@@ -4,6 +4,28 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Changes in Sku v43.14
+
+    Overview
+
+        Changes
+            Quest book: abandon quests with a confirmation, one by one, for a whole quest zone or for all. Taken over from Sku-Ever.
+
+        Bugfixes
+            Quest book: until now the abandon key hit the quest that was read last, without asking, even when you were on a quest zone.
+
+    Quest book: abandoning quests
+        Simple: under "Current Quests", Ctrl Shift D abandons the quest you are on. On a quest
+            zone it applies to all quests there, on "All" to the whole quest log. You are always
+            asked first: Enter abandons, Escape keeps the quests. With several quests you also
+            hear how many of them are already complete. Afterwards you are told what was really
+            abandoned. Outside of "Current Quests" and in combat nothing is abandoned.
+        Technical: SkuQuest/Core.lua, OnSkuQuestAbandon. The menu entry says in questScope what
+            it stands for (SkuQuest/Options.lua). Before, AbandonQuest was called for whatever
+            quest was selected in the quest log, and the announcement came unchecked.
+
+
+-------------------------------------------------------------------------------------------------------
 Changes in Sku v43.13
 
     Overview

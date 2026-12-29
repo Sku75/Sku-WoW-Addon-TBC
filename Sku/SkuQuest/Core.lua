@@ -349,15 +349,172 @@ function SkuQuest:OnSkuQuestPush()
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
-function SkuQuest:OnSkuQuestAbandon()
-	SetAbandonQuest() --Sets the currently selected quest to be abandoned.
+-- [43.14] SKU_KEY_QUESTABANDON, bound while the Sku menu is open. What it means comes from the menu entry: entries of
+-- "Aktuelle Quests" carry a questScope (SkuQuest/Options.lua): {questID = id}, {header = zone} or {all = true}. It also holds in the
+-- submenu of a quest. Anywhere else nothing is abandoned: the quest selected in the quest log is only the one read last.
+local ABANDON_CHECK_INTERVAL = 0.2
+local ABANDON_CHECK_SECONDS = 3
+
+-- Counts the presses of the key, so that only the question of the last one opens.
+local tAbandonPress = 0
+
+-- Always engine 2, the menu voice: the recordings of a voice pack know no quest names (a beep instead) and would talk over the
+-- question. aQueue: behind what is being spoken instead of cutting it off.
+local function tAbandonSay(aText, aQueue)
+	SkuOptions.Voice:OutputStringBTtts(aText, not aQueue, true, 0.2, nil, nil, nil, 2)
+end
+
+-- The questScope of the entry the cursor is on, or nil. The "Filter" row of the type-ahead is a copy of the first entry with all its
+-- fields, so it and everything below it stands for no quest.
+local function tGetQuestScope()
+	local tFilterPrefix = L["Filter"]..";"
+	local tNode = SkuOptions.currentMenuPosition
+	while tNode do
+		if type(tNode.name) == "string" and string.sub(tNode.name, 1, #tFilterPrefix) == tFilterPrefix then return nil end
+		if tNode.questScope then return tNode.questScope end
+		tNode = tNode.parent
+	end
+end
+
+-- The quests of a scope as they stand in the quest log now: {{questID, title, isComplete}, ...}
+local function tGetScopeQuests(aScope)
+	local tQuests = {}
+	local tHeader
+	for tIndex = 1, GetNumQuestLogEntries() do
+		local tTitle, _, _, tIsHeader, _, tIsComplete, _, tQuestID = GetQuestLogTitle(tIndex)
+		if tIsHeader then
+			tHeader = tTitle
+		elseif tTitle and (aScope.all or aScope.questID == tQuestID or (aScope.header and aScope.header == tHeader)) then
+			tQuests[#tQuests + 1] = {questID = tQuestID, title = tTitle, isComplete = tIsComplete == 1}
+		end
+	end
+	return tQuests
+end
+
+local function tGetLogIndex(aQuestID)
+	for tIndex = 1, GetNumQuestLogEntries() do
+		local _, _, _, tIsHeader, _, _, _, tQuestID = GetQuestLogTitle(tIndex)
+		if not tIsHeader and tQuestID == aQuestID then return tIndex end
+	end
+end
+
+local function tIsOnQuest(aQuestID)
+	if C_QuestLog and C_QuestLog.IsOnQuest then return C_QuestLog.IsOnQuest(aQuestID) end
+	return tGetLogIndex(aQuestID) ~= nil
+end
+
+-- Tells the game to abandon exactly this quest. AbandonQuest acts on the entry selected in the quest log, so the selection is
+-- checked first: whenever the game has another quest selected, nothing happens.
+local function tAbandonOne(aQuestID)
+	local tIndex = tGetLogIndex(aQuestID)
+	if not tIndex then return end
+	SelectQuestLogEntry(tIndex)
+	if GetQuestLogSelection() ~= tIndex then return end
+	SetAbandonQuest()
 	AbandonQuest()
-	--SkuQuest:ToggleQuestLogHook()
-	HideUIPanel(QuestLogFrame)
-	--SkuOptions.TTS:Output("", -1)
-	SkuOptions.Voice:OutputStringBTtts(L["quest;abgebrochen"], true, true, 0.2, true)
-	SkuOptions:CloseMenu()
+end
+
+local function tAbandonQuestion(aScope, aQuests)
+	if #aQuests == 1 then
+		return string.format(L["Quest %s abbrechen?"], aQuests[1].title).." "..L["Mit Enter abbrechen, mit Escape die Quest nicht abbrechen."]
+	end
+	local tText = aScope.header and string.format(L["Alle Quests in %s abbrechen?"], aScope.header) or L["Alle Quests abbrechen?"]
+	local tComplete = 0
+	for _, tQuest in ipairs(aQuests) do
+		if tQuest.isComplete then tComplete = tComplete + 1 end
+	end
+	if tComplete == 1 then
+		tText = tText.." "..L["1 davon ist fertig."]
+	elseif tComplete > 1 then
+		tText = tText.." "..string.format(L["%d davon sind fertig."], tComplete)
+	end
+	return tText.." "..L["Mit Enter abbrechen, mit Escape die Quests nicht abbrechen."]
+end
+
+-- Waits until the quests are gone from the quest log (the server answers with a delay) and says what really happened.
+local function tReportAbandoned(aQuests, aSecondsLeft)
+	local tRemaining = {}
+	for _, tQuest in ipairs(aQuests) do
+		if tIsOnQuest(tQuest.questID) then tRemaining[#tRemaining + 1] = tQuest.title end
+	end
+	if #tRemaining > 0 and aSecondsLeft > 0 then
+		C_Timer.After(ABANDON_CHECK_INTERVAL, function()
+			tReportAbandoned(aQuests, aSecondsLeft - ABANDON_CHECK_INTERVAL)
+		end)
+		return
+	end
+	if #tRemaining == 0 then
+		tAbandonSay(#aQuests == 1 and L["quest;abgebrochen"] or string.format(L["%d Quests abgebrochen"], #aQuests), true)
+	elseif #aQuests == 1 then
+		tAbandonSay(string.format(L["Quest nicht abgebrochen: %s"], tRemaining[1]), true)
+	else
+		tAbandonSay(string.format(L["%d von %d Quests abgebrochen. Nicht abgebrochen: %s"], #aQuests - #tRemaining, #aQuests,
+			table.concat(tRemaining, ", ")), true)
+	end
 	SkuQuest:UpdateZoneAvailableQuestList()
+end
+
+-- All quests go out within the ENTER of the confirmation, like a single one always did with its key; whether the game would accept
+-- them from a timer is unknown. The result is spoken after the menu has closed, so that closing it cannot cut it off.
+local function tAbandonQuests(aQuests)
+	if InCombatLockdown() then
+		tAbandonSay(L["EQ_NotInCombat"])
+		return
+	end
+	-- a quest that left the quest log during the question was not abandoned by this key and does not count
+	local tQuests = {}
+	for _, tQuest in ipairs(aQuests) do
+		if tIsOnQuest(tQuest.questID) then
+			tQuests[#tQuests + 1] = tQuest
+			tAbandonOne(tQuest.questID)
+		end
+	end
+	if #tQuests == 0 then
+		tAbandonSay(L["Nichts abgebrochen"])
+		return
+	end
+	HideUIPanel(QuestLogFrame)
+	SkuOptions:CloseMenu()
+	C_Timer.After(ABANDON_CHECK_INTERVAL, function()
+		tReportAbandoned(tQuests, ABANDON_CHECK_SECONDS)
+	end)
+end
+
+function SkuQuest:OnSkuQuestAbandon()
+	tAbandonPress = tAbandonPress + 1
+	local tPress = tAbandonPress
+	if InCombatLockdown() then
+		tAbandonSay(L["EQ_NotInCombat"])
+		return
+	end
+	local tScope = tGetQuestScope()
+	local tQuests = tScope and tGetScopeQuests(tScope) or {}
+	if #tQuests == 0 then
+		tAbandonSay(L["Keine Quest ausgewählt"])
+		return
+	end
+	local tQuestion = tAbandonQuestion(tScope, tQuests)
+	local tAnswered = false
+	-- The dialog opens a moment later, as everywhere: the menu is still handling the key and would take the focus from its input.
+	C_Timer.After(0.5, function()
+		if tPress ~= tAbandonPress then return end
+		-- Escape may have closed the menu by now, or the cursor moved on: then no dialog may come up and take the next ENTER for a
+		-- yes. Compared by what the entry stands for, because a rebuilt menu has new entries.
+		local tNow = SkuOptions:IsMenuOpen() and tGetQuestScope()
+		if not tNow or tNow.questID ~= tScope.questID or tNow.header ~= tScope.header or tNow.all ~= tScope.all then return end
+		SkuCore:ConfirmButtonShow(tQuestion,
+			function()
+				if tAnswered then return end
+				tAnswered = true
+				PlaySound(89)
+				tAbandonQuests(tQuests)
+			end,
+			function()
+				tAnswered = true
+				tAbandonSay(L["Nichts abgebrochen"])
+			end)
+		tAbandonSay(tQuestion)
+	end)
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------------
