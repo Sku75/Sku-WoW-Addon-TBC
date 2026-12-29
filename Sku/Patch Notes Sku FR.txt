@@ -7,6 +7,24 @@ versions antérieures, voir « Patch Notes Sku EN.txt » ou « Patch Notes Sku D
 
 
 -------------------------------------------------------------------------------------------------------
+Changements dans Sku v43.15
+
+    Aperçu
+
+        Corrections
+            Fenêtre de quête : quand le donneur propose une nouvelle quête juste après la remise, vous êtes maintenant en haut de la nouvelle fenêtre. Avant, le focus restait dans les récompenses.
+
+    Fenêtre de quête : focus sur la quête suivante
+        Simple : dès que la fenêtre affiche une autre quête, vous êtes à son début et vous
+            entendez son nom. Cela vaut aussi pour la liste de quêtes après une remise. Tant
+            que vous restez dans la même quête, par exemple en choisissant une récompense, le
+            focus ne bouge pas.
+        Technique : SkuCore/Core.lua, CheckFrames retient la quête affichée (tGetQuestPage).
+            Avant, l'ancien chemin du menu était rétabli après la reconstruction, et les
+            récompenses existent aussi dans la nouvelle quête.
+
+
+-------------------------------------------------------------------------------------------------------
 Changements dans Sku v43.14
 
     Aperçu

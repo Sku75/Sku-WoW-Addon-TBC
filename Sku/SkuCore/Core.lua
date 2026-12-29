@@ -5241,6 +5241,16 @@ end
 -- arguments, merged so the surviving run does what the burst would have done:
 -- aForceLocalRoot if ANY caller forced it, aDontClose/aQuiet only if EVERY caller
 -- asked for it (one non-quiet caller in the burst used to produce an announce).
+-- [43.15] Which page the quest window shows: the quest list, a quest to accept, or a quest to turn in. CheckFrames keeps the last one
+-- to notice that the window has moved on to another quest, because the frame and its menu name "Quest" stay the same.
+local tLastQuestPage = nil
+local function tGetQuestPage()
+	if not QuestFrame or QuestFrame:IsVisible() ~= true then return nil end
+	if QuestFrameGreetingPanel and QuestFrameGreetingPanel:IsVisible() == true then return "list" end
+	local tKind = QuestFrameDetailPanel and QuestFrameDetailPanel:IsVisible() == true and "accept" or "turnin"
+	return tKind..":"..tostring(GetQuestID())
+end
+
 local tMovingRetryPending = false
 local tMovingRetryForce, tMovingRetryDontClose, tMovingRetryQuiet = false, true, true
 function SkuCore:CheckFrames(aForceLocalRoot, aDontClose, aQuiet)
@@ -5421,6 +5431,18 @@ function SkuCore:CheckFrames(aForceLocalRoot, aDontClose, aQuiet)
 			end
 
 			local tFlag = false
+			-- [43.15] The quest window shows another quest than at the last run (a follow-up quest after turning one in): start at the
+			-- top of it. The restore below would go back to the remembered path, and "Rewards" exists in the new quest as well -- or
+			-- does not, then the cursor stayed on the entries of the old quest. A window without content yet is left for the next run,
+			-- because walking into an empty level closes the menu and the window with it.
+			local tQuestPage = tGetQuestPage()
+			if tQuestPage and tQuestPage ~= tLastQuestPage and tGossipList["QuestFrame"] and #tGossipList["QuestFrame"].childs > 0 then
+				tLastQuestPage = tQuestPage
+				if tFirstFrame == friendlyFrameNames["QuestFrame"] and aForceLocalRoot ~= true then
+					SkuOptions:SlashFunc(Sku.MENU_ROOT..","..L["Local"]..","..friendlyFrameNames["QuestFrame"])
+					tFlag = true
+				end
+			end
 			-- tPendingOnly: nothing is actually on screen, we are only here to keep a
 			-- pending prompt reachable -> never navigate/open the menu (see above).
 			-- An explicit aForceLocalRoot is a deliberate caller request and still wins.

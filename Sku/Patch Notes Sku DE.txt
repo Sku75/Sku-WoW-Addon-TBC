@@ -4,6 +4,24 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Aenderungen in Sku v43.15
+
+    Überblick
+
+        Fehlerbehebungen
+            Questfenster: Bietet der Questgeber nach der Abgabe gleich eine Folgequest an, stehst du jetzt oben im neuen Fenster. Vorher blieb der Fokus in den Belohnungen stehen.
+
+    Questfenster: Fokus bei einer Folgequest
+        Einfach: Sobald das Questfenster eine andere Quest zeigt, stehst du an ihrem Anfang und
+            hörst zum Beispiel "Annehmen" und den Namen der Quest. Das gilt auch, wenn nach der
+            Abgabe die Questliste erscheint. Solange du in derselben Quest bist, etwa beim
+            Auswählen einer Belohnung, bleibt der Fokus, wo er ist.
+        Technisch: SkuCore/Core.lua, CheckFrames merkt sich die gezeigte Quest (tGetQuestPage).
+            Vorher wurde nach dem Neuaufbau der alte Menüpfad wiederhergestellt, und
+            "Belohnungen" gibt es in der neuen Quest auch.
+
+
+-------------------------------------------------------------------------------------------------------
 Aenderungen in Sku v43.14
 
     Überblick

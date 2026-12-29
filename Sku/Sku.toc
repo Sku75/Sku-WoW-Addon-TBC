@@ -1,7 +1,7 @@
 ﻿## Interface: 20506, 11508, 11509
-## Title: Sku v43.14
+## Title: Sku v43.15
 ## SavedVariables: SkuOptionsDB, SkuTranslatedData, SkuErrorLog, SkuDebugLog
-## Version: 43.14
+## Version: 43.15
 
 SkuPerfFileStamp.lua
 

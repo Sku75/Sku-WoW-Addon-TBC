@@ -4,6 +4,24 @@
 
 
 -------------------------------------------------------------------------------------------------------
+Changes in Sku v43.15
+
+    Overview
+
+        Bugfixes
+            Quest window: when the quest giver offers a follow-up quest right after a turn-in, you are now at the top of the new window. Before, the focus stayed in the rewards.
+
+    Quest window: focus on a follow-up quest
+        Simple: as soon as the quest window shows another quest, you are at its beginning and
+            hear, for example, "Accept" and the name of the quest. The same goes for the quest
+            list after a turn-in. As long as you are in the same quest, for example while
+            choosing a reward, the focus stays where it is.
+        Technical: SkuCore/Core.lua, CheckFrames remembers the quest shown (tGetQuestPage).
+            Before, the old menu path was restored after the rebuild, and "Rewards" exists in
+            the new quest as well.
+
+
+-------------------------------------------------------------------------------------------------------
 Changes in Sku v43.14
 
     Overview
